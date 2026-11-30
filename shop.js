@@ -191,9 +191,20 @@
 	const productsInCategory = (category) => SHOP_CATALOG.filter((product) => product.category === category);
 	const productForSlug = (slug) => SHOP_CATALOG.find((product) => product.slug === slug) || null;
 
+	// Same order as a Shop only album's page in the admin (printPhotosFromOtherAlbums in admin.js):
+	// Shop only photos first, then the other albums. A missing order means the list position, as in api/_lib/content.js.
+	const byAdminOrder = (left, right) =>
+		left.order - right.order || (left.label || "").localeCompare(right.label || "");
+	const withOrder = (entries) => entries
+		.filter(Boolean)
+		.map((entry, index) => ({ ...entry, order: Number.isFinite(entry.order) ? entry.order : index }));
+	const inAdminOrder = (albums) => withOrder(albums)
+		.filter((album) => Array.isArray(album.items))
+		.sort((left, right) => Number(right.shopOnly === true) - Number(left.shopOnly === true) || byAdminOrder(left, right))
+		.map((album) => ({ ...album, items: withOrder(album.items).sort(byAdminOrder) }));
+
 	function selectStorePhotos(albums) {
-		return (Array.isArray(albums) ? albums : []).flatMap((album) => {
-			if (!album || !Array.isArray(album.items)) return [];
+		return inAdminOrder(Array.isArray(albums) ? albums : []).flatMap((album) => {
 			return album.items
 				.filter((item) => item && item.printEnabled === true)
 				.map((item) => ({ ...item, albumKey: album.key || "", albumLabel: album.label || "" }));

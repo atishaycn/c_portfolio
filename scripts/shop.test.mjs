@@ -327,7 +327,24 @@ test("a print-on photo is in the store whatever its album's printEnabled says", 
 			],
 		},
 	]);
-	assert.equal(photos.map((entry) => entry.id).join(","), "portrait-1,only-1");
+	assert.equal(photos.map((entry) => entry.id).join(","), "only-1,portrait-1");
+});
+
+// Regression: 9a54f56
+test("store photos follow the admin Prints album: Shop only albums first, then the other albums, each in admin order", () => {
+	const photo = (id, order) => ({ id, order, printEnabled: true });
+	const albums = [
+		{ key: "street", label: "Street", order: 2, printEnabled: true, items: [photo("street-1", 0)] },
+		{ key: "nature", label: "Nature", order: 1, printEnabled: true, items: [photo("nature-2", 5), photo("nature-1", 2)] },
+		{ key: "events", label: "Events", order: 1, printEnabled: true, items: [photo("events-1", 0)] },
+		{ key: "prints", label: "Prints", order: 6, printEnabled: true, shopOnly: true, items: [photo("prints-2", 1), photo("prints-1", 0)] },
+	];
+	const before = JSON.stringify(albums);
+	assert.equal(
+		shop.selectStorePhotos(albums).map((entry) => entry.id).join(","),
+		"prints-1,prints-2,events-1,nature-1,nature-2,street-1",
+	);
+	assert.equal(JSON.stringify(albums), before);
 });
 
 test("a Shop only album's print-enabled photos are in the store, and a photo turned off is not", () => {
