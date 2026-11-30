@@ -310,8 +310,8 @@ const deletePhoto = (album, item) => {
 // Shop only albums exist to sell prints, so their new photos start available for print.
 const newPhotoPrintDefault = (album) => album.shopOnly === true;
 
-// Only each photo's flag decides what is for sale. album.printEnabled is still set because older
-// releases read it from the same saved content. Turning Shop only off leaves every flag as it is.
+// Only each photo's print flag decides what is for sale. The album's print flag is still set because
+// older releases read it from the same saved content. Turning Shop only off leaves every print flag as it is.
 const setAlbumShopOnly = (album, shopOnly) => {
 	album.shopOnly = shopOnly;
 	if (!shopOnly) return;
