@@ -33,7 +33,7 @@ The full-width photo that opens a section page, above the section name.
 The rotating photos on the homepage. It is drawn from its own album and falls back to Events when that album is empty.
 
 **Available for print**:
-The setting on an album or photo that makes it sold in the Shop and shows the "Order print" link in the lightbox.
+The switch on each photo that alone decides whether it is sold in the Shop and shows the "Order print" link in the lightbox.
 _Avoid_: Printable, print-enabled
 
 **Testimonial**:

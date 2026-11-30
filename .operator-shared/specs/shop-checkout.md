@@ -14,7 +14,7 @@ How a cart in the Shop store (`specs/shop-store.md`) becomes a Stripe payment an
 
 `POST /api/shop-checkout` with `{ "lines": [ { "productSlug", "size", "options", "photoId", "crop": { "x", "y" }, "quantity" } ] }`.
 
-The request is refused with HTTP 400 and a message the cart can show, and nothing is charged, when: a product, size or option set is not a variant in the catalog; a photo is not in the CMS or is not print-enabled (album or item); the photo is too small for the size; quantity is not a whole number from 1 to 10; there are no lines or more than 20.
+The request is refused with HTTP 400 and a message the cart can show, and nothing is charged, when: a product, size or option set is not a variant in the catalog; a photo is not in the CMS or its own print switch is off (the album's setting does not count); the photo is too small for the size; quantity is not a whole number from 1 to 10; there are no lines or more than 20.
 
 ## Rules for a line
 
