@@ -310,8 +310,8 @@ const deletePhoto = (album, item) => {
 // Shop only albums exist to sell prints, so their new photos start available for print.
 const newPhotoPrintDefault = (album) => album.shopOnly === true;
 
-// Turning Shop only on makes the album and every photo in it available for print. Turning it off
-// leaves each photo's print flag as it is.
+// Only each photo's flag decides what is for sale. album.printEnabled is still set because older
+// releases read it from the same saved content. Turning Shop only off leaves every flag as it is.
 const setAlbumShopOnly = (album, shopOnly) => {
 	album.shopOnly = shopOnly;
 	if (!shopOnly) return;
@@ -332,7 +332,6 @@ const printPhotosFromOtherAlbums = (albums, currentAlbum) => {
 		.filter((group) => group.items.length > 0);
 };
 
-// One editor list: the album's own photos first, then (Shop only albums) every other album's print-on photos.
 const albumEditorEntries = (albums, album, ownItems) => {
 	const entries = ownItems.map((item) => ({ album, item, own: true }));
 	if (album.shopOnly !== true) return entries;

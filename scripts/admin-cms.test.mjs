@@ -346,7 +346,7 @@ const adminHelpers = () => {
 	const to = adminScript.indexOf("const renderPhotoCard", from);
 	assert(from >= 0 && to > from, "admin.js must define the Shop only helpers before renderPhotoCard");
 	const context = {};
-	vm.runInNewContext(`${adminScript.slice(from, to)}\nglobalThis.helpers = { newPhotoPrintDefault, setAlbumShopOnly, printPhotosFromOtherAlbums, albumEditorEntries, albumMetaText };`, context);
+	vm.runInNewContext(`${adminScript.slice(from, to)}\nglobalThis.helpers = { newPhotoPrintDefault, setAlbumShopOnly, printPhotosFromOtherAlbums, albumEditorEntries, albumMetaText, albumLabel };`, context);
 	return context.helpers;
 };
 
@@ -503,9 +503,20 @@ const adminFunction = (name) => {
 test("a photo card in a Shop only album shows its album label above the print toggle, and is still draggable", () => {
 	const text = adminFunction("renderPhotoCard");
 	assert.match(text, /card\.draggable = true;/);
-	assert.match(text, /photoSource\(/);
+	assert.match(
+		text,
+		/if \(album\.shopOnly === true\) body\.append\(photoSource\(album\)\);\s*body\.append\(printToggle, actions\);/,
+		"only a Shop only album labels its own cards, above the print toggle",
+	);
+	assert.equal(text.match(/photoSource\(/g).length, 1);
 	assert.match(adminFunction("photoSource"), /source\.textContent = albumLabel\(album\);/);
-	assert.match(adminScript, /const albumLabel = \(album\) => album\.label \|\| "Untitled album";/);
+});
+
+test("albumLabel names an album with no title", () => {
+	const { albumLabel } = adminHelpers();
+	assert.equal(albumLabel({ label: "Nature" }), "Nature");
+	assert.equal(albumLabel({ label: "" }), "Untitled album");
+	assert.equal(albumLabel({}), "Untitled album");
 });
 
 test("an other-album card is a plain, non-draggable photo with a label and a print toggle", () => {
@@ -527,6 +538,11 @@ test("the editor draws one photo grid from albumEditorEntries, with no separate 
 	const editor = adminFunction("renderAlbumEditor");
 	assert.match(editor, /grid\.dataset\.testid = "photo-grid";/);
 	assert.match(editor, /albumEditorEntries\(state\.content\.albums, album, items\)/);
+	assert.match(editor, /if \(entries\.length\) \{/, "an empty Shop only album still lists other albums' photos");
+	assert.match(
+		editor,
+		/grid\.append\(\s*entry\.own \? renderPhotoCard\(album, entry\.item, index\) : renderOtherPrintCard\(entry\.album, entry\.item, index \+ 1\)/,
+	);
 	assert.match(editor, /albumMetaText\(album, otherCount\)/);
 	assert.match(editor, /"This album is empty\. Use Add photos above\."/);
 	assert.doesNotMatch(adminScript, /renderOtherPrintSection/);
