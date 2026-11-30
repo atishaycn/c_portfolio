@@ -267,6 +267,7 @@ test("shows Coming soon when the store is closed, and an inquiry message when th
 	shop.setCatalog(catalogData);
 });
 
+// Regression: 53eb338
 test("keeps photo selection, size orientation, and crop behavior", () => {
 	const photos = shop.selectStorePhotos([
 		{
@@ -303,6 +304,7 @@ test("keeps photo selection, size orientation, and crop behavior", () => {
 	assert.deepEqual(plain(shop.clampCrop({ x: 85, y: -73 })), { x: 50, y: -50 });
 });
 
+// Regression: 53eb338
 test("a print-on photo is in the store whatever its album's printEnabled says", () => {
 	const photos = shop.selectStorePhotos([
 		{

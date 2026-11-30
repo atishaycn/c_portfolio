@@ -86,6 +86,7 @@ test("refuses a photo that is missing from current CMS content", () => {
 	assertCustomerRefusal(() => priced({ lines: [baseLine({ photoId: "missing" })] }), "This photograph is not available for printing.");
 });
 
+// Regression: 53eb338
 test("prices a print-on photo the same whether its album is enabled for printing or not", () => {
 	const disabledAlbum = rawContent();
 	disabledAlbum.albums[0].printEnabled = false;

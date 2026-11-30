@@ -384,6 +384,7 @@ test("the album settings have a Shop only checkbox that marks the content dirty 
 	assert.match(adminScript, /printEnabled: newPhotoPrintDefault\(album\)/);
 });
 
+// Regression: 53eb338
 test("a Shop only album finds print-on photos of every other album, grouped in admin order", () => {
 	const { printPhotosFromOtherAlbums } = adminHelpers();
 	const current = { id: "shop", label: "Shop", order: 2, printEnabled: true, items: [{ id: "s1", order: 0, printEnabled: true }] };
@@ -413,6 +414,7 @@ test("a Shop only album finds print-on photos of every other album, grouped in a
 	assert.equal(printPhotosFromOtherAlbums([current, off], current).length, 1);
 });
 
+// Regression: 53eb338
 test("albumEditorEntries lists a Shop only album's own photos, then every other album's print-on photos", () => {
 	const { albumEditorEntries } = adminHelpers();
 	const other = { id: "other", label: "Other", order: 0, printEnabled: true, items: [{ id: "x1", order: 0, printEnabled: true }] };
