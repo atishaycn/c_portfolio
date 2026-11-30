@@ -323,13 +323,43 @@ const setAlbumShopOnly = (album, shopOnly) => {
 const printPhotosFromOtherAlbums = (albums, currentAlbum) => {
 	const byAdminOrder = (left, right) => left.order - right.order || (left.label || "").localeCompare(right.label || "");
 	return [...albums]
-		.filter((album) => album.id !== currentAlbum.id && album.printEnabled === true)
+		.filter((album) => album.id !== currentAlbum.id)
 		.sort(byAdminOrder)
 		.map((album) => ({
 			album,
 			items: album.items.filter((item) => item.printEnabled === true).sort(byAdminOrder),
 		}))
 		.filter((group) => group.items.length > 0);
+};
+
+// One editor list: the album's own photos first, then (Shop only albums) every other album's print-on photos.
+const albumEditorEntries = (albums, album, ownItems) => {
+	const entries = ownItems.map((item) => ({ album, item, own: true }));
+	if (album.shopOnly !== true) return entries;
+	for (const group of printPhotosFromOtherAlbums(albums, album)) {
+		for (const item of group.items) entries.push({ album: group.album, item, own: false });
+	}
+	return entries;
+};
+
+const albumMetaText = (album, otherCount) => {
+	const tail = " • Choose another album to make this a sub-album • URL stays stable";
+	if (album.shopOnly !== true) {
+		const own = album.items.length;
+		return `${own} photo${own === 1 ? "" : "s"}${tail}`;
+	}
+	const own = album.items.length;
+	const total = own + otherCount;
+	return `${total} photo${total === 1 ? "" : "s"}: ${own} in this album, ${otherCount} from other albums${tail}`;
+};
+
+const albumLabel = (album) => album.label || "Untitled album";
+
+const photoSource = (album) => {
+	const source = document.createElement("span");
+	source.className = "photo-source";
+	source.textContent = albumLabel(album);
+	return source;
 };
 
 const renderPhotoCard = (album, item, index) => {
@@ -404,7 +434,9 @@ const renderPhotoCard = (album, item, index) => {
 	orderActions.append(left, right);
 	const remove = createButton("Delete", "delete-photo", () => deletePhoto(album, item));
 	actions.append(orderActions, remove);
-	body.append(label, printToggle, actions);
+	body.append(label);
+	if (album.shopOnly === true) body.append(photoSource(album));
+	body.append(printToggle, actions);
 	card.append(imageWrap, body);
 	return card;
 };
@@ -417,18 +449,27 @@ const photoThumb = (item, alt) => {
 	return image;
 };
 
-const renderOtherPrintCard = (album, item) => {
+// A photo from another album, listed in a Shop only album's editor: it can only be toggled for print.
+const renderOtherPrintCard = (album, item, position) => {
 	const card = document.createElement("article");
-	card.className = "other-print-card";
+	card.className = "photo-card other-print-card";
+	card.draggable = false;
+	card.dataset.photoId = item.id;
 	const imageWrap = document.createElement("div");
 	imageWrap.className = "photo-image";
-	imageWrap.append(photoThumb(item, item.title || `${album.label} photo`));
+	const image = photoThumb(item, item.title || `${albumLabel(album)} photo ${position}`);
+	image.draggable = false;
+	imageWrap.append(image);
+	const body = document.createElement("div");
+	body.className = "photo-body";
+	body.append(photoSource(album));
 	const printToggle = document.createElement("label");
 	printToggle.className = "photo-print-toggle";
 	const printCheckbox = document.createElement("input");
 	printCheckbox.type = "checkbox";
 	printCheckbox.checked = item.printEnabled === true;
 	printCheckbox.dataset.testid = `other-print-toggle-${item.id}`;
+	printCheckbox.setAttribute("aria-label", `Available for print, photo ${position} from ${albumLabel(album)}`);
 	printCheckbox.addEventListener("change", () => {
 		item.printEnabled = printCheckbox.checked;
 		markDirty();
@@ -436,38 +477,9 @@ const renderOtherPrintCard = (album, item) => {
 	const printToggleText = document.createElement("span");
 	printToggleText.textContent = "Available for print";
 	printToggle.append(printCheckbox, printToggleText);
-	card.append(imageWrap, printToggle);
+	body.append(printToggle);
+	card.append(imageWrap, body);
 	return card;
-};
-
-// Shop only albums show the other albums' print photos so every print sale is managed in one place.
-const renderOtherPrintSection = (album) => {
-	const section = document.createElement("section");
-	section.className = "other-print-photos";
-	section.dataset.testid = "other-print-photos";
-	const title = document.createElement("h3");
-	title.textContent = "Also for sale from other albums";
-	section.append(title);
-	const groups = printPhotosFromOtherAlbums(state.content.albums, album);
-	if (!groups.length) {
-		const empty = document.createElement("p");
-		empty.className = "other-print-empty";
-		empty.textContent = "No other photos are for sale yet.";
-		section.append(empty);
-		return section;
-	}
-	for (const group of groups) {
-		const groupElement = document.createElement("div");
-		groupElement.className = "other-print-group";
-		const groupTitle = document.createElement("h4");
-		groupTitle.textContent = group.album.label;
-		const grid = document.createElement("div");
-		grid.className = "other-print-grid";
-		for (const item of group.items) grid.append(renderOtherPrintCard(group.album, item));
-		groupElement.append(groupTitle, grid);
-		section.append(groupElement);
-	}
-	return section;
 };
 
 const uploadPhotos = async (album, files, progressElement) => {
@@ -616,9 +628,13 @@ const renderAlbumEditor = (album) => {
 	parentSelect.value = album.parentId || "";
 	parentSelect.addEventListener("change", () => setAlbumParent(album, parentSelect.value));
 	parentLabel.append(parentSelect);
+	const items = sortByOrder(album.items);
+	album.items = items;
+	const entries = albumEditorEntries(state.content.albums, album, items);
+	const otherCount = entries.filter((entry) => !entry.own).length;
 	const meta = document.createElement("div");
 	meta.className = "album-meta";
-	meta.textContent = `${album.items.length} photo${album.items.length === 1 ? "" : "s"} • Choose another album to make this a sub-album • URL stays stable`;
+	meta.textContent = albumMetaText(album, otherCount);
 	const shopOnlyLabel = document.createElement("label");
 	shopOnlyLabel.className = "album-shop-only";
 	const shopOnlyCheckbox = document.createElement("input");
@@ -663,10 +679,13 @@ const renderAlbumEditor = (album) => {
 
 	const grid = document.createElement("div");
 	grid.className = "photo-grid";
-	const items = sortByOrder(album.items);
-	album.items = items;
-	if (items.length) {
-		items.forEach((item, index) => grid.append(renderPhotoCard(album, item, index)));
+	grid.dataset.testid = "photo-grid";
+	if (entries.length) {
+		entries.forEach((entry, index) => {
+			grid.append(
+				entry.own ? renderPhotoCard(album, entry.item, index) : renderOtherPrintCard(entry.album, entry.item, index + 1),
+			);
+		});
 	} else {
 		const empty = document.createElement("div");
 		empty.className = "empty-album";
@@ -674,7 +693,6 @@ const renderAlbumEditor = (album) => {
 		grid.append(empty);
 	}
 	fragment.append(heading, fields, uploadBar, grid);
-	if (album.shopOnly === true) fragment.append(renderOtherPrintSection(album));
 	elements.albumEditor.replaceChildren(fragment);
 };
 

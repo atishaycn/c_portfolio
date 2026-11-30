@@ -103,7 +103,7 @@ const priceCart = (request, catalog, content, pricingSnapshot) => {
 		if (!dimensions) throw fail("This product or its selected options are no longer available.");
 
 		const located = findPhoto(content, requested.photoId);
-		if (!located || located.album.printEnabled === false || located.photo.printEnabled !== true) {
+		if (!located || located.photo.printEnabled !== true) {
 			throw fail("This photograph is not available for printing.");
 		}
 		const photo = located.photo;

@@ -346,7 +346,7 @@ const adminHelpers = () => {
 	const to = adminScript.indexOf("const renderPhotoCard", from);
 	assert(from >= 0 && to > from, "admin.js must define the Shop only helpers before renderPhotoCard");
 	const context = {};
-	vm.runInNewContext(`${adminScript.slice(from, to)}\nglobalThis.helpers = { newPhotoPrintDefault, setAlbumShopOnly, printPhotosFromOtherAlbums };`, context);
+	vm.runInNewContext(`${adminScript.slice(from, to)}\nglobalThis.helpers = { newPhotoPrintDefault, setAlbumShopOnly, printPhotosFromOtherAlbums, albumEditorEntries, albumMetaText };`, context);
 	return context.helpers;
 };
 
@@ -384,7 +384,7 @@ test("the album settings have a Shop only checkbox that marks the content dirty 
 	assert.match(adminScript, /printEnabled: newPhotoPrintDefault\(album\)/);
 });
 
-test("the Shop only section lists print-on photos of other print-on albums, grouped in admin order", () => {
+test("a Shop only album finds print-on photos of every other album, grouped in admin order", () => {
 	const { printPhotosFromOtherAlbums } = adminHelpers();
 	const current = { id: "shop", label: "Shop", order: 2, printEnabled: true, items: [{ id: "s1", order: 0, printEnabled: true }] };
 	const late = { id: "late", label: "Late", order: 3, printEnabled: true, items: [{ id: "l1", order: 0, printEnabled: true }] };
@@ -404,20 +404,129 @@ test("the Shop only section lists print-on photos of other print-on albums, grou
 	assert.deepEqual(
 		JSON.parse(JSON.stringify(groups.map((group) => ({ album: group.album.id, items: group.items.map((item) => item.id) })))),
 		[
+			{ album: "off", items: ["o1"] },
 			{ album: "early", items: ["e1", "e2"] },
 			{ album: "late", items: ["l1"] },
 		],
 	);
-	assert.equal(groups[0].items[0], early.items[2], "groups hold the photo objects so checkboxes can edit them");
-	assert.equal(printPhotosFromOtherAlbums([current, off], current).length, 0);
+	assert.equal(groups[1].items[0], early.items[2], "groups hold the photo objects so checkboxes can edit them");
+	assert.equal(printPhotosFromOtherAlbums([current, off], current).length, 1);
 });
 
-test("the Shop only section appears only in Shop only album editors, below the photo grid", () => {
-	assert.match(adminScript, /if \(album\.shopOnly === true\) fragment\.append\(renderOtherPrintSection\(album\)\);/);
-	assert.match(adminScript, /fragment\.append\(heading, fields, uploadBar, grid\);\s*if \(album\.shopOnly/);
-	assert.match(adminScript, /"Also for sale from other albums"/);
-	assert.match(adminScript, /"No other photos are for sale yet\."/);
-	assert.match(adminScript, /dataset\.testid = "other-print-photos"/);
-	assert.match(adminScript, /dataset\.testid = `other-print-toggle-\$\{item\.id\}`/);
-	assert.match(adminScript, /item\.printEnabled = printCheckbox\.checked;\s*markDirty\(\);/);
+test("albumEditorEntries lists a Shop only album's own photos, then every other album's print-on photos", () => {
+	const { albumEditorEntries } = adminHelpers();
+	const other = { id: "other", label: "Other", order: 0, printEnabled: true, items: [{ id: "x1", order: 0, printEnabled: true }] };
+	const off = { id: "off", label: "Off", order: 1, printEnabled: false, items: [{ id: "y1", order: 0, printEnabled: true }] };
+	const current = {
+		id: "current",
+		label: "Current",
+		order: 2,
+		printEnabled: true,
+		shopOnly: true,
+		items: [
+			{ id: "c1", order: 0, printEnabled: true },
+			{ id: "c2", order: 1, printEnabled: false },
+		],
+	};
+	const entries = albumEditorEntries([current, off, other], current, current.items);
+	assert.deepEqual(
+		entries.map((entry) => [entry.item.id, entry.own, entry.album.id]),
+		[
+			["c1", true, "current"],
+			["c2", true, "current"],
+			["x1", false, "other"],
+			["y1", false, "off"],
+		],
+	);
+	assert.equal(entries[0].item, current.items[0], "own entries hold the album's own photo objects");
+	assert.equal(entries[2].item, other.items[0], "other entries hold the photo objects so toggles edit them");
+	assert.equal(entries[3].item, off.items[0]);
+});
+
+test("albumEditorEntries of an ordinary album lists its own photos only", () => {
+	const { albumEditorEntries } = adminHelpers();
+	const other = { id: "other", label: "Other", order: 0, printEnabled: true, items: [{ id: "x1", order: 0, printEnabled: true }] };
+	const plain = {
+		id: "plain",
+		label: "Plain",
+		order: 1,
+		printEnabled: true,
+		items: [
+			{ id: "p1", order: 0, printEnabled: true },
+			{ id: "p2", order: 1, printEnabled: true },
+		],
+	};
+	const entries = albumEditorEntries([plain, other], plain, plain.items);
+	assert.deepEqual(entries.map((entry) => [entry.item.id, entry.own, entry.album.id]), [
+		["p1", true, "plain"],
+		["p2", true, "plain"],
+	]);
+});
+
+test("albumEditorEntries of a Shop only album with no photos at all is empty, and with one other photo lists that photo", () => {
+	const { albumEditorEntries } = adminHelpers();
+	const empty = { id: "empty", label: "Empty", order: 0, printEnabled: true, shopOnly: true, items: [] };
+	const quiet = { id: "quiet", label: "Quiet", order: 1, printEnabled: false, items: [{ id: "q1", order: 0, printEnabled: false }] };
+	assert.deepEqual(albumEditorEntries([empty, quiet], empty, []), []);
+	const other = { id: "other", label: "Other", order: 2, printEnabled: true, items: [{ id: "x1", order: 0, printEnabled: true }] };
+	const entries = albumEditorEntries([empty, other], empty, []);
+	assert.equal(entries.length, 1);
+	assert.equal(entries[0].own, false);
+	assert.equal(entries[0].album.id, "other");
+	assert.equal(entries[0].item, other.items[0]);
+});
+
+test("albumMetaText keeps the ordinary album line and counts a Shop only album's own and other photos", () => {
+	const { albumMetaText } = adminHelpers();
+	const tail = " • Choose another album to make this a sub-album • URL stays stable";
+	const plain = (count) => ({ items: Array.from({ length: count }, (_, index) => ({ id: `p${index}` })) });
+	const shopOnly = (count) => ({ shopOnly: true, items: Array.from({ length: count }, (_, index) => ({ id: `s${index}` })) });
+	assert.equal(albumMetaText(plain(1), 0), `1 photo${tail}`);
+	assert.equal(albumMetaText(plain(2), 0), `2 photos${tail}`);
+	assert.equal(albumMetaText(shopOnly(0), 0), `0 photos: 0 in this album, 0 from other albums${tail}`);
+	assert.equal(albumMetaText(shopOnly(0), 1), `1 photo: 0 in this album, 1 from other albums${tail}`);
+	assert.equal(albumMetaText(shopOnly(1), 0), `1 photo: 1 in this album, 0 from other albums${tail}`);
+	assert.equal(albumMetaText(shopOnly(15), 6), `21 photos: 15 in this album, 6 from other albums${tail}`);
+});
+
+// A function's text runs from its `const <name> =` line to the next line that starts with `};`.
+const adminFunction = (name) => {
+	const start = adminScript.indexOf(`const ${name} =`);
+	assert(start >= 0, `admin.js must define ${name}`);
+	const end = adminScript.indexOf("\n};", start);
+	assert(end > start, `${name} must end with a line that starts with };`);
+	return adminScript.slice(start, end + 3);
+};
+
+test("a photo card in a Shop only album shows its album label above the print toggle, and is still draggable", () => {
+	const text = adminFunction("renderPhotoCard");
+	assert.match(text, /card\.draggable = true;/);
+	assert.match(text, /photoSource\(/);
+	assert.match(adminFunction("photoSource"), /source\.textContent = albumLabel\(album\);/);
+	assert.match(adminScript, /const albumLabel = \(album\) => album\.label \|\| "Untitled album";/);
+});
+
+test("an other-album card is a plain, non-draggable photo with a label and a print toggle", () => {
+	const text = adminFunction("renderOtherPrintCard");
+	assert.match(text, /card\.className = "photo-card other-print-card";/);
+	assert.match(text, /card\.draggable = false;/);
+	assert.match(text, /image\.draggable = false;/);
+	assert.doesNotMatch(text, /addEventListener\("drag/);
+	assert.doesNotMatch(text, /addEventListener\("drop/);
+	assert.doesNotMatch(text, /deletePhoto|reorderPhoto|textarea/);
+	assert.match(text, /card\.dataset\.photoId = item\.id;/);
+	assert.match(text, /printCheckbox\.dataset\.testid = `other-print-toggle-\$\{item\.id\}`;/);
+	assert.match(text, /setAttribute\("aria-label", `Available for print, photo \$\{position\} from \$\{albumLabel\(album\)\}`\)/);
+	assert.match(text, /item\.printEnabled = printCheckbox\.checked;\s*markDirty\(\);/);
+	assert.match(text, /photoSource\(album\)/);
+});
+
+test("the editor draws one photo grid from albumEditorEntries, with no separate other-albums section", () => {
+	const editor = adminFunction("renderAlbumEditor");
+	assert.match(editor, /grid\.dataset\.testid = "photo-grid";/);
+	assert.match(editor, /albumEditorEntries\(state\.content\.albums, album, items\)/);
+	assert.match(editor, /albumMetaText\(album, otherCount\)/);
+	assert.match(editor, /"This album is empty\. Use Add photos above\."/);
+	assert.doesNotMatch(adminScript, /renderOtherPrintSection/);
+	assert.doesNotMatch(adminScript, /Also for sale from other albums/);
 });

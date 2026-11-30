@@ -193,7 +193,7 @@
 
 	function selectStorePhotos(albums) {
 		return (Array.isArray(albums) ? albums : []).flatMap((album) => {
-			if (!album || album.printEnabled !== true || !Array.isArray(album.items)) return [];
+			if (!album || !Array.isArray(album.items)) return [];
 			return album.items
 				.filter((item) => item && item.printEnabled === true)
 				.map((item) => ({ ...item, albumKey: album.key || "", albumLabel: album.label || "" }));

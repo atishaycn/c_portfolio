@@ -86,10 +86,10 @@ test("refuses a photo that is missing from current CMS content", () => {
 	assertCustomerRefusal(() => priced({ lines: [baseLine({ photoId: "missing" })] }), "This photograph is not available for printing.");
 });
 
-test("refuses a photo in an album disabled for printing", () => {
+test("prices a print-on photo the same whether its album is enabled for printing or not", () => {
 	const disabledAlbum = rawContent();
 	disabledAlbum.albums[0].printEnabled = false;
-	assertCustomerRefusal(() => priced(validCart, disabledAlbum), "This photograph is not available for printing.");
+	assert.deepEqual(priced(validCart, disabledAlbum), priced(validCart));
 });
 
 test("refuses a photo that is not print-enabled", () => {

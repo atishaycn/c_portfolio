@@ -290,7 +290,7 @@ test("keeps photo selection, size orientation, and crop behavior", () => {
 			items: [{ id: "events-1", printEnabled: true }],
 		},
 	]);
-	assert.equal(photos.map((entry) => entry.id).join(","), "nature-1,events-1");
+	assert.equal(photos.map((entry) => entry.id).join(","), "nature-1,disabled-1,events-1");
 	assert.equal(photos[0].albumLabel, "Nature");
 	const landscape = shop.dimensionsFor("11 x 14", { width: 3000, height: 2000 });
 	const portrait = shop.dimensionsFor("11 x 14", { width: 2000, height: 3000 });
@@ -301,6 +301,31 @@ test("keeps photo selection, size orientation, and crop behavior", () => {
 	assert.equal(portrait.width, 11);
 	assert.equal(portrait.height, 14);
 	assert.deepEqual(plain(shop.clampCrop({ x: 85, y: -73 })), { x: 50, y: -50 });
+});
+
+test("a print-on photo is in the store whatever its album's printEnabled says", () => {
+	const photos = shop.selectStorePhotos([
+		{
+			key: "portrait",
+			label: "Portrait",
+			printEnabled: false,
+			items: [
+				{ id: "portrait-1", printEnabled: true },
+				{ id: "portrait-2", printEnabled: false },
+			],
+		},
+		{
+			key: "only",
+			label: "Only",
+			printEnabled: true,
+			shopOnly: true,
+			items: [
+				{ id: "only-1", printEnabled: true },
+				{ id: "only-2", printEnabled: false },
+			],
+		},
+	]);
+	assert.equal(photos.map((entry) => entry.id).join(","), "portrait-1,only-1");
 });
 
 test("a Shop only album's print-enabled photos are in the store, and a photo turned off is not", () => {
