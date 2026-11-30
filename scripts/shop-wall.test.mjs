@@ -128,6 +128,7 @@ test("the product page opened from a wall card shows that photo and frame", () =
 	context.location = { search: "" };
 });
 
+// Regression: 4417050
 test("the framed photo stays inside its card in every room, for tall, square and wide photos", () => {
 	const shapes = [[1000, 3000], [3000, 4000], [3888, 3843], [4000, 4000], [5000, 4000], [4000, 3000], [6000, 4000], [9000, 3000]];
 	for (const [width, height] of shapes) {
@@ -145,6 +146,7 @@ test("the framed photo stays inside its card in every room, for tall, square and
 	}
 });
 
+// Regression: 4417050
 test("a linked photo too small for the first size is still selected when the picker opens at a size it supports", () => {
 	const state = { photos: [photo("small", 1600, 1200)], preselectedPhotoId: "small" };
 	assert.deepEqual([...shop.takePreselectedPhotoIds(state, "30 x 40")], []);
@@ -154,11 +156,13 @@ test("a linked photo too small for the first size is still selected when the pic
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\s+/g, " ");
 
+// Regression: 4417050
 test("hover shows the room only where the wall toggle is hidden, so Back to print always works", () => {
 	assert.match(css, /@media \(hover: none\), \(max-width: 560px\) \{ \.shop-wall-toggle \{ display: flex; \}/);
 	assert.match(css, /@media \(hover: hover\) and \(min-width: 561px\) \{ \.shop-wall-card:hover \.shop-wall-room \{ opacity: 1; \}/);
 });
 
+// Regression: 4417050
 test("the small cart and Edit product labels keep their shared style", () => {
 	assert.match(css, /\} \.shop-eyebrow \{[^}]*color: var\(--shop-muted\);[^}]*font-size: 11px;[^}]*letter-spacing: 0\.22em;/);
 });

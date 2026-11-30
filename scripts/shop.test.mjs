@@ -330,7 +330,7 @@ test("a print-on photo is in the store whatever its album's printEnabled says", 
 	assert.equal(photos.map((entry) => entry.id).join(","), "only-1,portrait-1");
 });
 
-// Regression: 9a54f56
+// Regression: 0295f54
 test("store photos follow the admin Prints album: Shop only albums first, then the other albums, each in admin order", () => {
 	const photo = (id, order) => ({ id, order, printEnabled: true });
 	const albums = [
