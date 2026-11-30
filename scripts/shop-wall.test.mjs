@@ -127,3 +127,38 @@ test("the product page opened from a wall card shows that photo and frame", () =
 	assert.match(html, /src="\/b\.jpg"/);
 	context.location = { search: "" };
 });
+
+test("the framed photo stays inside its card in every room, for tall, square and wide photos", () => {
+	const shapes = [[1000, 3000], [3000, 4000], [3888, 3843], [4000, 4000], [5000, 4000], [4000, 3000], [6000, 4000], [9000, 3000]];
+	for (const [width, height] of shapes) {
+		const cards = cardsIn(wallHome(["a", "b", "c"].map((id) => photo(id, width, height))));
+		assert.equal(cards.length, 3);
+		for (const card of cards) {
+			const boxes = [...card.matchAll(/--shop-wall-x:([\d.-]+);--shop-wall-y:([\d.-]+);--shop-wall-w:([\d.-]+);--shop-wall-h:([\d.-]+)/g)]
+				.map((match) => match.slice(1).map(Number));
+			assert.equal(boxes.length, 2);
+			for (const [x, y, w, h] of boxes) {
+				const inside = x >= 0 && y >= 0 && x + w <= 384 && y + h <= 256;
+				assert.ok(inside, `${width}x${height}: box ${[x, y, w, h]} leaves the 384 x 256 card`);
+			}
+		}
+	}
+});
+
+test("a linked photo too small for the first size is still selected when the picker opens at a size it supports", () => {
+	const state = { photos: [photo("small", 1600, 1200)], preselectedPhotoId: "small" };
+	assert.deepEqual([...shop.takePreselectedPhotoIds(state, "30 x 40")], []);
+	assert.deepEqual([...shop.takePreselectedPhotoIds(state, "8 x 10")], ["small"]);
+	assert.deepEqual([...shop.takePreselectedPhotoIds(state, "8 x 10")], []);
+});
+
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\s+/g, " ");
+
+test("hover shows the room only where the wall toggle is hidden, so Back to print always works", () => {
+	assert.match(css, /@media \(hover: none\), \(max-width: 560px\) \{ \.shop-wall-toggle \{ display: flex; \}/);
+	assert.match(css, /@media \(hover: hover\) and \(min-width: 561px\) \{ \.shop-wall-card:hover \.shop-wall-room \{ opacity: 1; \}/);
+});
+
+test("the small cart and Edit product labels keep their shared style", () => {
+	assert.match(css, /\} \.shop-eyebrow \{[^}]*color: var\(--shop-muted\);[^}]*font-size: 11px;[^}]*letter-spacing: 0\.22em;/);
+});

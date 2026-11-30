@@ -344,6 +344,14 @@
 		return new Set(photo && photoSupportsSize(photo, size) ? [photoIdFor(photo)] : []);
 	}
 
+	// The linked photo is kept until the picker opens at a size it supports, then used once.
+	function takePreselectedPhotoIds(state, size) {
+		const photo = state.preselectedPhotoId ? photoForId(state.photos, state.preselectedPhotoId) : null;
+		const selected = preselectedPhotoIds(photo, size);
+		if (selected.size) state.preselectedPhotoId = "";
+		return selected;
+	}
+
 	function clampCrop(crop) {
 		const offset = crop && typeof crop === "object" ? crop : {};
 		const clamp = (value) => Math.max(-CROP_OFFSET_LIMIT, Math.min(CROP_OFFSET_LIMIT, Number.isFinite(Number(value)) ? Number(value) : 0));
@@ -609,17 +617,14 @@
 		ih *= k;
 		const plainW = iw + 2 * m;
 		const plainH = ih + 2 * m;
-		let roomW;
-		let roomH;
-		let roomM;
-		if (ratio < 1) {
-			roomH = 0.4 * H;
+		const maxRoomH = 0.4 * H;
+		let roomW = 0.34 * W;
+		let roomM = 0.04 * roomW;
+		let roomH = (roomW - 2 * roomM) / ratio + 2 * roomM;
+		if (roomH > maxRoomH) {
+			roomH = maxRoomH;
 			roomM = 0.04 * roomH;
 			roomW = (roomH - 2 * roomM) * ratio + 2 * roomM;
-		} else {
-			roomW = 0.34 * W;
-			roomM = 0.04 * roomW;
-			roomH = (roomW - 2 * roomM) / ratio + 2 * roomM;
 		}
 		return {
 			plain: { x: (W - plainW) / 2, y: (H - plainH) / 2, w: plainW, h: plainH, m },
@@ -664,7 +669,7 @@
 		const wallProduct = productForSlug(WALL_PRODUCT_SLUG);
 		const wall = !wallProduct ? "" : state.photos.length
 			? '<section class="shop-wall-grid" aria-label="Prints">' + state.photos.map((photo, index) => renderWallCard(wallProduct, photo, index, state)).join("") + '</section>'
-			: '<p class="shop-wall-empty">No print-enabled photos are available yet.</p>';
+			: '<p class="shop-wall-empty">No photos are available for print yet.</p>';
 		return '<section class="shop-page shop-home"><div class="shop-wall-home"><h1 class="shop-wall-heading">Prints</h1>' +
 			'<p class="shop-wall-intro">Photographs of San Francisco, the natural world and the street, printed to order. Choose a plain print or a wood frame.</p>' +
 			wall + '</div><div class="shop-shell"><section class="shop-by-product"><h2 class="shop-section-heading">Shop by product</h2>' +
@@ -795,7 +800,7 @@
 				(source ? '<img src="' + escapeHtml(source) + '" alt="" loading="lazy"/>' : '<span class="shop-mockup__placeholder"></span>') + '</span><span class="shop-picker-photo__check" aria-hidden="true">✓</span>' + (photo.title ? '<span class="shop-picker-photo__title">' + escapeHtml(photo.title) + '</span>' : '') + (eligible ? '' : '<span class="shop-picker-photo__warning">Too small for this size</span>') + '</button>';
 		}).join("");
 		return '<div class="shop-picker-overlay" data-shop-picker-backdrop><section class="shop-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-picker-title" tabindex="-1"><header class="shop-picker-header"><button class="shop-icon-button" type="button" data-shop-action="picker-close" aria-label="Close">×</button><div><h1 id="shop-picker-title">Select photos</h1><p data-shop-picker-count>' + state.selectedPhotoIds.size + ' ' + (state.selectedPhotoIds.size === 1 ? 'photo' : 'photos') + ' selected</p></div><a class="shop-picker-cart" href="./prints.html?view=cart" aria-label="Cart, ' + cartCount(state.cart) + ' items">Cart <span>' + cartCount(state.cart) + '</span></a><button class="shop-picker-next" type="button" data-shop-action="picker-next"' + (state.selectedPhotoIds.size ? '' : ' disabled') + '>Next</button></header>' +
-			(state.photos.length ? '<div class="shop-picker-grid">' + tiles + '</div>' : '<p class="shop-picker-empty">No print-enabled photos are available yet.</p>') + '</section></div>';
+			(state.photos.length ? '<div class="shop-picker-grid">' + tiles + '</div>' : '<p class="shop-picker-empty">No photos are available for print yet.</p>') + '</section></div>';
 	}
 
 	function customizePrice(product, selections) {
@@ -1004,8 +1009,7 @@
 			activeState.selectedPhotoIds = new Set(line ? [line.photoId] : []);
 		} else if (activeState.pickerMode === "review") activeState.selectedPhotoIds = new Set(activeState.lines.map((line) => line.photoId));
 		else {
-			activeState.selectedPhotoIds = preselectedPhotoIds(activeState.preselectedPhotoId ? photoForId(activeState.photos, activeState.preselectedPhotoId) : null, activeState.pickerSize);
-			activeState.preselectedPhotoId = "";
+			activeState.selectedPhotoIds = takePreselectedPhotoIds(activeState, activeState.pickerSize);
 		}
 		activeState.screen = "picker";
 		renderStore();
@@ -1427,6 +1431,7 @@
 		wallPrice,
 		serializeCart,
 		setCatalog,
+		takePreselectedPhotoIds,
 		mount,
 	};
 	global.PortfolioShop = api;

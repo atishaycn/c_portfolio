@@ -13,7 +13,8 @@ const albumForPage = (...args) => context.albumForPage(...args)?.key ?? null;
 
 const pages = [{ key: "prints" }, { key: "booking" }, { key: "the-natural-world" }, { key: "home" }];
 
-// 2026-10-23: an album named "Prints" took over the Shop page (prints.html).
+// Regression: caa9cc7
+// An album named "Prints" took over the Shop page (prints.html).
 test("a fixed page keeps its own content when an album shares its key", () => {
 	assert.equal(albumForPage(pages, "prints", false), null);
 	assert.equal(albumForPage(pages, "booking", false), null);

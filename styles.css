@@ -1962,7 +1962,15 @@ body[data-page="protests"] .masonry-grid {
 	color: #222;
 }
 
-/* Shop home: wall view of print-enabled photos (approved design B, white frames by default) */
+.shop-eyebrow {
+	margin: 0 0 16px;
+	color: var(--shop-muted);
+	font-size: 11px;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+}
+
+/* Shop home: wall view of photos available for print (approved design B, white frames by default) */
 .shop-wall-home {
 	padding: clamp(48px, 7vw, 72px) 24px 56px;
 	text-align: center;
@@ -2113,8 +2121,8 @@ body[data-page="protests"] .masonry-grid {
 		linear-gradient(90deg, #5b3822, #3c2316 50%, #5b3822);
 }
 
-/* Plain print is the default; room view shows on desktop hover and on the wall toggle */
-@media (hover: hover) {
+/* Plain print is the default. Hover shows the room only where the wall toggle is hidden, or the toggle could not turn it off */
+@media (hover: hover) and (min-width: 561px) {
 	.shop-wall-card:hover .shop-wall-room {
 		opacity: 1;
 	}
