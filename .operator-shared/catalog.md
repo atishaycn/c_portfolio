@@ -33,7 +33,7 @@
 ### `plans/` - Live work tracking
 
 - `booking-leads.md`
-  - Description: Open photographer requests (Craigslist, Reddit through Arctic Shift, LinkedIn) and SF events to offer coverage to, with fit scores, contacts and December graduation dates (2026-11-21).
+  - Description: Open photographer requests (Craigslist, Reddit through Arctic Shift, LinkedIn) and SF events to offer coverage to, with fit scores, contacts and December graduation dates (2026-12-04).
   - Read If: Looking for paid shoots, replying to a posting, or planning outreach.
 - `cloudflare-migration.md`
   - Description: Plan and constraints for moving the whole site from Vercel to Cloudflare Workers Free: CPU limit, adapter, workers.dev testing, DNS and contact@ mail cutover.
