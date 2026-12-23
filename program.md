@@ -39,6 +39,13 @@ Keep content image directories and generated deployment metadata out of scope un
 - For navigation changes, verify the sidebar link state and destination page.
 - For layout changes, verify both desktop and narrow/mobile widths.
 
+## Private postings
+
+- Cloudflare serves the authenticated page at /admin/postings and data at /api/admin/postings. Both use the existing admin session. Edits need same-origin JSON, CSRF and the current row version.
+- worker/postings.mjs owns the SQLite Durable Object and worker/postings-page.mjs the page. postings.js and postings.css are public assets. Never put leads or notes in static files, portfolio content or Git.
+- Postings are shared by current admins. Search and entry are manual. No notifications or outreach. Test with npm run check, npm run build:cf and local Wrangler using test admin credentials. Verify the sign-in redirect, anonymous API rejection and persistence after reloading.
+- Production runs on Cloudflare from infra/cloudflare. Deploy only a clean release commit with npm run build:cf and npx wrangler deploy. Keep the PostingBoard binding and migration history.
+
 ## Current Operating Brief
 
 - Prefer small, attributable edits in `site.js`, `styles.css`, and the relevant HTML entrypoint.

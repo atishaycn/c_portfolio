@@ -13,10 +13,14 @@
 	"vars": {
 		"SHOP_OPEN_HOSTS": "clairethomas-site.phunnysunny.workers.dev",
 	},
+	"durable_objects": {
+		"bindings": [{ "name": "POSTINGS", "class_name": "PostingBoard" }],
+	},
+	"migrations": [{ "tag": "postings-v1", "new_sqlite_classes": ["PostingBoard"] }],
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
 		"html_handling": "none",
-		"run_worker_first": ["/api/*"],
+		"run_worker_first": ["/api/*", "/admin/postings"],
 	},
 }

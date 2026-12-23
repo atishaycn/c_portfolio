@@ -1,3 +1,5 @@
+import { servePostings } from "./postings.mjs";
+export { PostingBoard } from "./postings.mjs";
 import content from "../api/content.js";
 import inquiry from "../api/inquiry.js";
 import shopCatalog from "../api/shop-catalog.js";
@@ -49,6 +51,9 @@ const notFound = () => new Response(JSON.stringify({ error: "Not found" }), {
 export default {
 	async fetch(request, env) {
 		const { hostname, pathname } = new URL(request.url);
+		if (pathname === "/admin/postings" || pathname === "/api/admin/postings") {
+			return servePostings(request, env);
+		}
 		// html_handling is "none" so /x.html is served as-is like Vercel; the root directory index is mapped here.
 		if (pathname === "/") return env.ASSETS.fetch(new URL("/index.html", request.url));
 		if (pathname !== "/api" && !pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
