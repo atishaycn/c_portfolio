@@ -43,8 +43,15 @@ Keep content image directories and generated deployment metadata out of scope un
 
 - Cloudflare serves the authenticated page at /admin/postings and data at /api/admin/postings. Both use the existing admin session. Edits need same-origin JSON, CSRF and the current row version.
 - worker/postings.mjs owns the SQLite Durable Object and worker/postings-page.mjs the page. postings.js and postings.css are public assets. Never put leads or notes in static files, portfolio content or Git.
-- Postings are shared by current admins. Search and entry are manual. No notifications or outreach. Test with npm run check, npm run build:cf and local Wrangler using test admin credentials. Verify the sign-in redirect, anonymous API rejection and persistence after reloading.
+- Postings are shared by current admins. Manual entries and automatic SF matches share one inbox. No lead notifications or outreach. Test with npm run check, npm run build:cf and local Wrangler using test admin credentials. Verify the sign-in redirect, anonymous API rejection and persistence after reloading.
 - Production runs on Cloudflare from infra/cloudflare. Deploy only a clean release commit with npm run build:cf and npx wrangler deploy. Keep the PostingBoard binding and migration history.
+
+### Automatic sourcing
+
+- The existing pi-bot-leads.timer runs at 8 AM, 1 PM and 6 PM Pacific. Its user service drop-in scripts/postings-systemd.conf runs scripts/source-postings.mjs instead of the push command. The host needs Node 24+, the sibling pi-durable-bot checkout (PHOTO_WATCHER_DIR overrides it) and its existing Exa configuration. The collector runs in dry mode, honors pause and writes no pushes. The adapter updates watcher health and records only completed IDs in sf-board-seen.json after the board acknowledges them.
+- Run node scripts/source-postings.mjs --dry-run for a count without importing. The write-only POST /api/postings/import requires POSTINGS_IMPORT_TOKEN, also held in the host's ignored mode-600 .env.postings-token. Do not log it. Use systemctl --user status pi-bot-leads.timer and journalctl --user -u pi-bot-leads.service. Install the drop-in in ~/.config/systemd/user/pi-bot-leads.service.d/ then run systemctl --user daemon-reload. Removing it restores the previous push workflow.
+- worker/sourcing.mjs filters recent Craigslist, LinkedIn and Exa-indexed Upwork results. Replays never overwrite admin edits. The board shows scan time and counts. Review originals before replying. Reddit and Facebook remain manual.
+- Successful SF booking emails create private summary rows in the background. Names, contact details, addresses and message text stay out of the board. Do not send test inquiries to production.
 
 ## Current Operating Brief
 

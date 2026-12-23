@@ -164,3 +164,17 @@ test("handler rate-limits repeat submissions", async () => {
 	assert.equal(res.statusCode, 429);
 	assert.equal(resend.calls.length, 0);
 });
+
+test("only successful inquiry deliveries reach the board and no extra email is sent", async () => {
+	const resend = fakeResend();
+	const recorded = [];
+	const handle = createHandler({
+		env:{ RESEND_API_KEY:"test" }, fetchImpl:resend.fetchImpl,
+		onSent:(details, receipt) => recorded.push([details.location, receipt.id]),
+	});
+	for (const body of [{ ...valid, website:"bot" }, { ...valid, contact:"" }, valid]) {
+		await handle(request(body), response());
+	}
+	assert.equal(resend.calls.length, 1);
+	assert.deepEqual(recorded, [["Mission District", "email_1"]]);
+});

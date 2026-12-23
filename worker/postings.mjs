@@ -1,3 +1,4 @@
+import { receiveScan } from "./sourcing.mjs";
 import auth from "../api/_lib/auth.js";
 import { page } from "./postings-page.mjs";
 
@@ -47,6 +48,7 @@ function normalize(input) {
 
 export async function servePostings(request, env) {
 	const url = new URL(request.url);
+	if (url.pathname === "/api/postings/import") return receiveScan(request, env, normalize);
 	const html = url.pathname === "/admin/postings";
 	try {
 		const session = auth.requireSession({ method: request.method, headers: Object.fromEntries(request.headers) });
@@ -91,10 +93,21 @@ export async function servePostings(request, env) {
 export class PostingBoard {
 	constructor(ctx) {
 		this.sql = ctx.storage.sql;
+		this.sql.exec("CREATE TABLE IF NOT EXISTS scan_status (id INTEGER PRIMARY KEY, details TEXT NOT NULL)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS postings (id INTEGER PRIMARY KEY, source TEXT UNIQUE, version INTEGER DEFAULT 1, status TEXT DEFAULT 'Inbox', details TEXT NOT NULL)");
 	}
 
 	async fetch(request) {
+		if (new URL(request.url).pathname === "/import") {
+			const { items, scan } = await request.json();
+			let added = 0;
+			for (const { key, fields } of items) {
+				const details = JSON.stringify({ ...fields, checked: today() });
+				added += this.sql.exec("INSERT INTO postings (source, details) VALUES (?, ?) ON CONFLICT(source) DO NOTHING RETURNING id", key, details).toArray().length;
+			}
+			if (scan) this.sql.exec("INSERT OR REPLACE INTO scan_status VALUES (1, ?)", JSON.stringify({ ...scan, added }));
+			return Response.json({ added }, { headers:privateHeaders });
+		}
 		let changed;
 		if (request.method === "POST") {
 			const { id, version, status, fields, key } = await request.json();
@@ -116,6 +129,7 @@ export class PostingBoard {
 			changed ??= id;
 		}
 		const rows = this.sql.exec("SELECT id, version, status, details FROM postings ORDER BY id DESC").toArray();
-		return Response.json({ changed, rows: rows.map(({ details, ...row }) => ({ ...JSON.parse(details), ...row })) });
+		const latest = this.sql.exec("SELECT details FROM scan_status WHERE id=1").toArray()[0];
+		return Response.json({ scan: latest ? JSON.parse(latest.details) : null, changed, rows: rows.map(({ details, ...row }) => ({ ...JSON.parse(details), ...row })) });
 	}
 }

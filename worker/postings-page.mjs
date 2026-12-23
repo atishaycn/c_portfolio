@@ -11,7 +11,7 @@ export const page = `<!doctype html>
 <body>
 <header><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="16" r="15"/><path id="blade" d="M4 7h17"/><use href="#blade" transform="rotate(60 16 16)"/><use href="#blade" transform="rotate(120 16 16)"/><use href="#blade" transform="rotate(180 16 16)"/><use href="#blade" transform="rotate(240 16 16)"/><use href="#blade" transform="rotate(300 16 16)"/></svg>Claire Thomas</div><div class="actions"><a href="/admin.html">← Admin</a><a target="_blank" rel="noopener" href="https://clairethomas.art/">clairethomas.art ↗</a></div></header>
 <main>
-<div class="row intro"><div><div class="label">San Francisco · Private board</div><h1>Postings</h1><small>Check availability before replying.</small></div>
+<div class="row intro"><div><div class="label">San Francisco · Private board</div><h1>Postings</h1><small id="scan">Check availability before replying.</small></div>
 <div class="actions"><button id="find">Find postings ↗</button><button class="primary" id="add" disabled>＋ Add posting</button></div></div>
 <nav aria-label="Posting status"></nav><p role="status" id="notice">Loading postings…</p>
 <section id="list" aria-label="Shoot requests"></section>
@@ -19,6 +19,7 @@ export const page = `<!doctype html>
 <footer>Saved privately for portfolio admins. Dates use San Francisco time. Moving a posting never sends a message.</footer>
 <dialog id="sources" aria-labelledby="sourceTitle">
 <div class="row"><h2 id="sourceTitle">Find postings</h2><button type="button" data-close>Close</button></div>
+<p>Craigslist, LinkedIn and Upwork are checked automatically. SF booking inquiries appear here too. Reddit and Facebook searches are manual.</p>
 <p>Look for someone hiring in San Francisco. Check the date and latest replies, then use Add posting to save the original link.</p>
 <a target="_blank" rel="noopener" href="https://www.reddit.com/r/AskSF+sanfrancisco+SanFranciscoWeddings/search/?q=photographer&amp;restrict_sr=1&amp;sort=new&amp;t=month">Reddit · SF communities</a>
 <a target="_blank" rel="noopener" href="https://www.craigslist.org/search/subarea/sfc?cat=ggg&amp;query=photographer">Craigslist · San Francisco gigs</a>

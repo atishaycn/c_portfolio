@@ -1,3 +1,4 @@
+import { recordInquiry } from "./sourcing.mjs";
 import { servePostings } from "./postings.mjs";
 export { PostingBoard } from "./postings.mjs";
 import content from "../api/content.js";
@@ -49,9 +50,9 @@ const notFound = () => new Response(JSON.stringify({ error: "Not found" }), {
 });
 
 export default {
-	async fetch(request, env) {
+	async fetch(request, env, ctx) {
 		const { hostname, pathname } = new URL(request.url);
-		if (pathname === "/admin/postings" || pathname === "/api/admin/postings") {
+		if (pathname === "/admin/postings" || pathname === "/api/admin/postings" || pathname === "/api/postings/import") {
 			return servePostings(request, env);
 		}
 		// html_handling is "none" so /x.html is served as-is like Vercel; the root directory index is mapped here.
@@ -67,7 +68,10 @@ export default {
 			if (closedShopRoutes.has(pathname)) return notFound();
 		}
 
-		const handler = routes.get(pathname);
+		const handler = pathname === "/api/inquiry" && ctx && env.POSTINGS ? inquiry.createHandler({
+			onSent: (details, receipt) => ctx.waitUntil(recordInquiry(env, details, receipt)
+				.catch(() => console.error("Could not save SF inquiry to postings"))),
+		}) : routes.get(pathname);
 		if (!handler) return notFound();
 		const response = await runNodeHandler(handler, request);
 		for (const [name, value] of Object.entries(apiHeaders)) {

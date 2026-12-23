@@ -34,7 +34,8 @@ function posting(p) {
 	const change = el("button", "Edit", "edit");
 	change.onclick = () => openEditor(p);
 	info.append(el("span", p.label, p.label === "Craigslist" ? "source cl" : "source"),
-		el("h3", p.title), el("p", p.notes), source, change);
+		el("h3", p.title), el("p", p.notes));
+	if (p.url) info.append(source, change);
 	const side = el("aside"), control = el("select");
 	control.setAttribute("aria-label", "Status for " + p.title);
 	for (const state of states) {
@@ -90,6 +91,14 @@ async function sync(action) {
 		const result = await response.json();
 		if (!response.ok) throw Error(result.error);
 		rows = result.rows;
+		if (result.scan) {
+			const { at, scanned, failed, added } = result.scan;
+			const time = new Date(at).toLocaleString("en-US", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit", timeZone:"America/Los_Angeles" });
+			const status = failed.length === 4 ? "Sources unavailable" :
+				scanned + " checked · " + added + " new" + (failed.length ? " · Partial results" : "");
+			const stale = Date.now() - Date.parse(at) > 16 * 3600000;
+			$("#scan").textContent = (stale ? "Scan overdue · " : "Last scan · ") + time + " PT · " + status;
+		}
 		csrf = result.csrf;
 		if (action && !action.status) current = group(rows.find(p => p.id === result.changed));
 		$("#add").disabled = false;

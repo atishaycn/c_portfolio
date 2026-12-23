@@ -8,7 +8,7 @@ const clientKey = (request) =>
 		.split(",")[0]
 		.trim();
 
-const createHandler = ({ fetchImpl = fetch, env = process.env, rateLimit = allow } = {}) =>
+const createHandler = ({ fetchImpl = fetch, env = process.env, rateLimit = allow, onSent } = {}) =>
 	async (request, response) => {
 		if (request.method !== "POST") {
 			response.setHeader("Allow", "POST");
@@ -30,13 +30,14 @@ const createHandler = ({ fetchImpl = fetch, env = process.env, rateLimit = allow
 			const apiKey = env.RESEND_API_KEY;
 			if (!apiKey) return json(response, 503, { error: "Inquiries can't be sent right now.", fallback: true });
 
-			await sendWithResend({
+			const receipt = await sendWithResend({
 				apiKey,
 				from: env.INQUIRY_FROM || "Claire Thomas website <website@clairethomas.art>",
 				to: env.INQUIRY_TO || "contact@clairethomas.art",
 				email: buildInquiryEmail(parsed.inquiry),
 				fetchImpl,
 			});
+			if (onSent) onSent(parsed.inquiry, receipt);
 			return json(response, 200, { sent: true });
 		} catch (error) {
 			if (error.statusCode === 400 || error.statusCode === 413) return json(response, error.statusCode, { error: error.message });
