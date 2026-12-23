@@ -941,7 +941,7 @@ a:focus-visible {
 		margin-left: 14px;
 	}
 
-	.header-actions a {
+	.header-actions a[target="_blank"] {
 		display: none;
 	}
 

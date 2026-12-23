@@ -22,7 +22,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-store"
+          "value": "private, no-store, no-transform"
         },
         {
           "key": "X-Frame-Options",

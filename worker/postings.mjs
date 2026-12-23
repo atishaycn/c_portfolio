@@ -2,7 +2,7 @@ import auth from "../api/_lib/auth.js";
 import { page } from "./postings-page.mjs";
 
 const privateHeaders = {
-	"Cache-Control": "private, no-store",
+	"Cache-Control": "private, no-store, no-transform",
 	"Referrer-Policy": "no-referrer",
 	"X-Content-Type-Options": "nosniff",
 	"X-Frame-Options": "DENY",
