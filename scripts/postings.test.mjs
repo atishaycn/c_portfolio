@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { existsSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { candidate, recordInquiry, redditCandidate, shootPlace } from "../worker/sourcing.mjs";
-import { searchReddit } from "./reddit-search.mjs";
+import { codexSearch, searchReddit } from "./reddit-search.mjs";
 import { prepare, publish } from "./source-postings.mjs";
 import auth from "../api/_lib/auth.js";
 import worker, { PostingBoard } from "../worker/index.mjs";
@@ -95,7 +96,7 @@ test("source rules limit scope to recent SF event and portrait shoots without im
 	assert.ok(candidate({ ...linkedin, title:"Freelance event photographer" }, now));
 });
 
-// Regression: 2f8e47b
+// Regression: 4bce0ca
 test("realistic SF requests pass the source rules", () => {
 	for (const [title, text] of [
 		["Photographer needed for birthday party", "SF, Mission. We will come from Oakland and San Jose"],
@@ -113,6 +114,12 @@ test("realistic SF requests pass the source rules", () => {
 		["Senior portraits photographer wanted", "North Beach, $250"],
 		["Film wedding photographer wanted", "Ceremony in San Francisco, reception in Oakland"],
 		["Photographer for volunteer appreciation event", "Paid, San Francisco"],
+		["Birthday photographer needed Jan 10 SF", "Two hours"],
+		["Party photographer needed", "555 Fremont St, San Francisco"],
+		["Party photographer needed", "Party in San Francisco. Our main office is in San Jose."],
+		["Wedding photographer needed", "San Francisco City Hall, then dinner in Sausalito"],
+		["Wedding photographer needed", "San Francisco. We found a photographer but she cancelled"],
+		["Photographer needed for party", "San Francisco. We have not hired a photographer yet"],
 	]) assert.ok(candidate({ ...lead, url:"https://www.craigslist.org/view/d/shoot/abc", title, text }, now), title + " | " + text);
 });
 
@@ -135,6 +142,14 @@ test("shoots elsewhere, unpaid work, staff jobs and photographer ads stay out", 
 		["Paid Portrait Sessions - Everyday Guys Wanted (No Experience Needed)", "San Francisco, 1-2 hours"],
 		["Bartender needed, private party", "San Francisco. Bring your own tools"],
 		["Real estate photographer", "Team in San Francisco"],
+		["Office party photographer needed", "S. San Francisco, $300"],
+		["Office party photographer needed", "So. San Francisco"],
+		["Office party photographer needed", "South S.F."],
+		["Elopement photographer needed", "Muir Woods, 40 minutes north of San Francisco"],
+		["Wedding photographer needed", "Barn 20 miles north of San Francisco"],
+		["Party photographer needed", "San Francisco. No budget but great exposure"],
+		["Party photographer needed", "San Francisco. Pro bono"],
+		["Affordable wedding photographer", "San Francisco. Packages start at $500, call me today"],
 	]) assert.equal(candidate({ ...lead, url:"https://www.craigslist.org/view/d/shoot/abc", title, text }, now), null, title + " | " + text);
 });
 
@@ -159,6 +174,8 @@ test("a Reddit result is reduced to a checked link and short facts", () => {
 	for (const change of [
 		{ status:"filled" }, { posted:"" }, { posted:"2026-10-01" }, { posted:"2027-03-01" }, { shoot_date:"2026-12-01" },
 		{ location:"Oakland" }, { summary:"Unpaid, for exposure" }, { title:"" }, { url:"https://www.reddit.com/r/AskSF/" },
+		{ title:"[FOUND] ISO photographer" }, { status:"unclear", summary:"Couple has hired a photographer already" },
+		{ title:"ISO florist for City Hall wedding", summary:"Couple needs flowers" }, { title:"Best restaurant near City Hall?", summary:"" },
 		{ url:"https://www.reddit.com.example.test/r/AskSF/comments/1abcde/" }, { url:"javascript:alert(1)" },
 		{ url:"https://www.reddit.com/r/bayarea/comments/1abcde/x/", location:"", title:"ISO photographer", summary:"" },
 	]) assert.equal(redditCandidate({ ...thread, ...change }, now), null, JSON.stringify(change));
@@ -177,7 +194,7 @@ test("Reddit is searched once a day and its outage never blocks the other source
 	assert.equal(calls, 1);
 	assert.equal(later.available, true);
 	const down = async () => { throw Error("quota used up"); };
-	assert.equal((await searchReddit({ state:first.state, now:now + 24 * 3600000, search:down })).available, true);
+	assert.equal((await searchReddit({ state:first.state, now:now + 24 * 3600000, search:down })).available, false);
 	const outage = await searchReddit({ state:first.state, now:now + 48 * 3600000, search:down });
 	assert.equal(outage.available, false);
 	assert.deepEqual(outage.state, first.state);
@@ -185,6 +202,23 @@ test("Reddit is searched once a day and its outage never blocks the other source
 	const { batch } = prepare({ listings:3, failed:[], outcomes:[{ status:"no valid score", lead }] }, now, outage);
 	assert.equal(batch.items.length, 1);
 	assert.deepEqual(batch.failed, ["reddit"]);
+});
+
+test("a Codex search names why it failed, keeps found text out of the error and cleans up", async () => {
+	let dir;
+	const fake = (error, output, answer) => (command, args, options, done) => {
+		dir = options.cwd;
+		if (answer !== undefined) writeFileSync(args[args.indexOf("-o") + 1], answer);
+		done(error, output, "");
+		return {};
+	};
+	const fail = props => Object.assign(Error("Jane Doe"), props);
+	await assert.rejects(codexSearch(fake(fail({ code:1 }), "You've hit your usage limit")), /^Error: quota used up$/);
+	await assert.rejects(codexSearch(fake(fail({ code:"ENOENT" }), "Jane Doe")), /^Error: search failed \(exit ENOENT\)$/);
+	await assert.rejects(codexSearch(fake(fail({ killed:true }), "")), /timed out/);
+	await assert.rejects(codexSearch(fake(null, "", "Jane Doe wrote")), /^Error: invalid answer$/);
+	assert.deepEqual(await codexSearch(fake(null, "", '{"posts":[]}')), { posts:[] });
+	assert.equal(existsSync(dir), false);
 });
 
 const noReddit = { items:[], found:0, available:true };
@@ -233,15 +267,15 @@ test("SF booking summaries contain no contact details and a retried delivery sta
 	assert.doesNotMatch(JSON.stringify(rows),/private|Mission District/i);
 });
 
-// Regression: 2f8e47b
+// Regression: 4bce0ca
 test("a booking inquiry is saved unless its location is clearly outside SF", async t => {
 	for (const place of ["SoMa", "Presidio", "City Hall", "94110", "Marina District", "San Francisco, CA"]) assert.equal(shootPlace(place), "sf", place);
 	const env = storage(t);
-	const locations = ["", undefined, "TBD", "Oakland or SF", "private address 12"];
+	const locations = ["", undefined, "TBD", "Oakland or SF", "private address 12", "2100 Vallejo Street", "1200 Sacramento St"];
 	for (const [i, location] of locations.entries()) await recordInquiry(env, { location, projectType:"Wedding or elopement", date:"" }, { id:"q" + i });
 	await recordInquiry(env, { location:"SF", projectType:"", date:"2020-01-02" }, { id:"past" });
 	const { rows } = await (await request(api, { headers }, env)).json();
-	assert.equal(rows.length, 6);
+	assert.equal(rows.length, 8);
 	assert.equal(rows[0].end, "");
 	assert.match(rows[0].notes, /Confirm date/);
 	for (const row of rows.slice(1)) assert.match(row.notes, /Confirm location/);

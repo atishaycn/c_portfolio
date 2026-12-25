@@ -2,7 +2,7 @@
 
 ## Contract
 
-- One command: `npm run check`. It runs `node --check` on `site.js`, `cms-loader.js`, and `admin.js`, then `node --test scripts/*.test.mjs`. The sync workflow (`.github/workflows/portfolio-shop-sync.yml`) runs it before any Gelato or Shopify call, and it must stay that way.
+- One command: `npm run check`. It runs `node --check` on `site.js`, `cms-loader.js`, `admin.js`, and `postings.js`, then `node --test scripts/*.test.mjs`. The sync workflow (`.github/workflows/portfolio-shop-sync.yml`) runs it before any Gelato or Shopify call, and it must stay that way.
 - Tests run offline. Only the network (`fetch`), timers and the clock, and secrets are faked. No test reads `.env*` or touches a real account.
 - Fixtures hold no real keys, customer data, or personal addresses. Use `example.test` or `example.com` addresses and `test-*` values. Public storefront and site hostnames are allowed.
 - Every fix to the sync, the API, the CMS, or the storefront theme keeps a regression test. A comment above the test names the fix commit: `// Regression: <hash>`. A fix whose code is a Shopify theme file is guarded by `scripts/shopify-theme-consolidation.test.mjs`.

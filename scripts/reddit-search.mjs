@@ -31,11 +31,14 @@ export async function codexSearch(run = execFile) {
 			{ cwd:dir, timeout:8 * 60000, maxBuffer:1 << 24, env:{ HOME:process.env.HOME, PATH:process.env.PATH } },
 			(error, stdout, stderr) => {
 				if (!error) return done();
-				failed(Error(/usage limit/i.test(stdout + stderr) ? "quota used up" : "search failed"));
+				// Name the cause only. The output can hold text found on the web.
+				const cause = error.killed ? "timed out" : "exit " + error.code;
+				failed(Error(/usage limit/i.test(stdout + stderr) ? "quota used up" : "search failed (" + cause + ")"));
 			});
 			child.stdin?.end();
 		});
-		return JSON.parse(readFileSync(answer, "utf8"));
+		const reply = readFileSync(answer, "utf8");
+		try { return JSON.parse(reply); } catch { throw Error("invalid answer"); }
 	} finally {
 		rmSync(dir, { recursive:true, force:true });
 	}
@@ -43,7 +46,7 @@ export async function codexSearch(run = execFile) {
 
 /**
  * At most one successful search a day; a failed one is tried again on the next scheduled run.
- * `state` is what the last run saved. Reddit counts as available only after a search succeeded in the last day and a half.
+ * `state` is what the last run saved. A failed search reports Reddit as unavailable at once.
  */
 export async function searchReddit({ state = {}, now = Date.now(), search = codexSearch }) {
 	if (now - (state.okAt || 0) < 20 * HOUR) return { items:[], found:0, available:true, state };
@@ -53,6 +56,6 @@ export async function searchReddit({ state = {}, now = Date.now(), search = code
 		const items = posts.map(post => redditCandidate(post, now)).filter(Boolean).slice(0, MAX_ITEMS);
 		return { items, found:posts.length, available:true, state:{ okAt:now }, note:posts.length + " Reddit threads, " + items.length + " usable" };
 	} catch (error) {
-		return { items:[], found:0, available:now - (state.okAt || 0) < 36 * HOUR, state, note:"Reddit " + error.message };
+		return { items:[], found:0, available:false, state, note:"Reddit " + error.message };
 	}
 }
