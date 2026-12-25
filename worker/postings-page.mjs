@@ -19,7 +19,7 @@ export const page = `<!doctype html>
 <footer>Saved privately for portfolio admins. Dates use San Francisco time. Moving a posting never sends a message.</footer>
 <dialog id="sources" aria-labelledby="sourceTitle">
 <div class="row"><h2 id="sourceTitle">Find postings</h2><button type="button" data-close>Close</button></div>
-<p>Craigslist, LinkedIn and Upwork are checked automatically. SF booking inquiries appear here too. Reddit and Facebook searches are manual.</p>
+<p>Craigslist, LinkedIn and Upwork are checked three times a day, and a web search looks for Reddit threads once a day. The scan line on the board says when a source is unavailable. Booking inquiries appear here too. Facebook is manual.</p>
 <p>Look for someone hiring in San Francisco. Check the date and latest replies, then use Add posting to save the original link.</p>
 <a target="_blank" rel="noopener" href="https://www.reddit.com/r/AskSF+sanfrancisco+SanFranciscoWeddings/search/?q=photographer&amp;restrict_sr=1&amp;sort=new&amp;t=month">Reddit · SF communities</a>
 <a target="_blank" rel="noopener" href="https://www.craigslist.org/search/subarea/sfc?cat=ggg&amp;query=photographer">Craigslist · San Francisco gigs</a>

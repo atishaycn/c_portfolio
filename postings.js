@@ -2,6 +2,7 @@ const $ = selector => document.querySelector(selector);
 const states = ["Inbox", "Saved", "Contacted", "Booked", "Archived"];
 const editor = $("#editor");
 const form = $("form");
+const sourceNames = { craigslist:"Craigslist", linkedin:"LinkedIn", upwork:"Upwork", reddit:"Reddit" };
 let rows = [], current = "Inbox", editing = null, csrf, pending = false;
 
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(new Date());
@@ -94,8 +95,8 @@ async function sync(action) {
 		if (result.scan) {
 			const { at, scanned, failed, added } = result.scan;
 			const time = new Date(at).toLocaleString("en-US", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit", timeZone:"America/Los_Angeles" });
-			const status = failed.length === 4 ? "Sources unavailable" :
-				scanned + " checked · " + added + " new" + (failed.length ? " · Partial results" : "");
+			const down = [...new Set(failed.map(feed => sourceNames[feed.split("/")[0]] || feed))];
+			const status = scanned + " checked · " + added + " new" + (down.length ? " · Unavailable: " + down.join(", ") : "");
 			const stale = Date.now() - Date.parse(at) > 16 * 3600000;
 			$("#scan").textContent = (stale ? "Scan overdue · " : "Last scan · ") + time + " PT · " + status;
 		}

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { candidate, recordInquiry } from "../worker/sourcing.mjs";
+import { candidate, recordInquiry, redditCandidate, shootPlace } from "../worker/sourcing.mjs";
+import { searchReddit } from "./reddit-search.mjs";
 import { prepare, publish } from "./source-postings.mjs";
 import auth from "../api/_lib/auth.js";
 import worker, { PostingBoard } from "../worker/index.mjs";
@@ -81,7 +82,7 @@ test("source rules limit scope to recent SF event and portrait shoots without im
 	assert.match(p.notes, /2 hours/);
 	assert.doesNotMatch(JSON.stringify(p), /person@/);
 	for (const change of [
-		{ posted:now-4*86400000 }, { text:"unpaid portraits in SF" }, { text:"wedding in Oakland" },
+		{ posted:now-15*86400000 }, { text:"unpaid portraits in SF" }, { text:"wedding in Oakland" },
 		{ title:"Photographer for hire" }, { title:"Videographer only" }, { title:"Wedding photographer December 1, 2026" },
 		{ url:"https://www.craigslist.org/view/d/shoot/abc", text:"San Francisco Bay Area" },
 		{ url:"https://www.craigslist.org/view/d/shoot/abc", text:"South San Francisco" },
@@ -94,11 +95,104 @@ test("source rules limit scope to recent SF event and portrait shoots without im
 	assert.ok(candidate({ ...linkedin, title:"Freelance event photographer" }, now));
 });
 
+// Regression: 2f8e47b
+test("realistic SF requests pass the source rules", () => {
+	for (const [title, text] of [
+		["Photographer needed for birthday party", "SF, Mission. We will come from Oakland and San Jose"],
+		["Photographer needed for birthday party", "Party at our flat in the Mission. Most guests are coming from Oakland."],
+		["Need photographer Saturday", "brand shoot at our SF office, 2 hours, $400"],
+		["Photographer needed for product launch", "SoMa, 6 to 9 PM"],
+		["Event photographer needed", "Venue in SOMA, 94103"],
+		["Looking for someone to take pictures at my party", "San Francisco, $300"],
+		["Photographer for corporate event", "San Francisco. We have a photo booth already"],
+		["Family photographer wanted", "Presidio, $400"],
+		["City Hall wedding next month", "We are looking for a relaxed photographer for one hour."],
+		["Wedding photographer needed", "San Francisco. I'm a bride looking for a photographer"],
+		["Photographer for wedding", "San Francisco. We haven't found a photographer yet, retouched photos included please."],
+		["Offering $300 for a birthday photographer", "Dolores Park, two hours"],
+		["Senior portraits photographer wanted", "North Beach, $250"],
+		["Film wedding photographer wanted", "Ceremony in San Francisco, reception in Oakland"],
+		["Photographer for volunteer appreciation event", "Paid, San Francisco"],
+	]) assert.ok(candidate({ ...lead, url:"https://www.craigslist.org/view/d/shoot/abc", title, text }, now), title + " | " + text);
+});
+
+test("shoots elsewhere, unpaid work, staff jobs and photographer ads stay out", () => {
+	for (const [title, text] of [
+		["Photographer needed for wedding", "Oakland. We live in San Francisco"],
+		["Event photographer needed", "Party in South San Francisco"],
+		["Oakland birthday photographer needed", "Near Lake Merritt, easy from SF"],
+		["Photographer for conference", "San Jose City Hall"],
+		["Event photographer needed", "Hayward 94541, 30 minutes from San Francisco"],
+		["Event photographer needed", "SF Bay Area"],
+		["Event photographer needed", "Hall is 1200 sf"],
+		["Event photographer needed", "San Francisco. This is a volunteer position"],
+		["Portrait session", "San Francisco. I'm a local portrait photographer building my portfolio"],
+		["Event photographer", "We are experienced, friendly photographers in San Francisco"],
+		["Wedding photographer available for bookings", "San Francisco"],
+		["Senior Photographer", "Corporate team, San Francisco"],
+		["Photo booth assistant", "Events in San Francisco"],
+		["Models for portrait photos", "San Francisco, $100 per hour"],
+		["Paid Portrait Sessions - Everyday Guys Wanted (No Experience Needed)", "San Francisco, 1-2 hours"],
+		["Bartender needed, private party", "San Francisco. Bring your own tools"],
+		["Real estate photographer", "Team in San Francisco"],
+	]) assert.equal(candidate({ ...lead, url:"https://www.craigslist.org/view/d/shoot/abc", title, text }, now), null, title + " | " + text);
+});
+
+test("the city chosen for a listing counts only when the post names no place", () => {
+	const at = (slug, text) => candidate({ ...lead, title:"Birthday photographer needed", text, url:"https://www.craigslist.org/view/d/" + slug + "/abc" }, now);
+	assert.ok(at("san-francisco-birthday-photographer", "Two hours, $300"));
+	assert.equal(at("oakland-birthday-photographer", "Two hours, $300"), null);
+	assert.equal(at("san-francisco-birthday-photographer", "Party in Berkeley"), null);
+	assert.ok(at("oakland-birthday-photographer", "Party in Hayes Valley"));
+});
+
+const thread = { url:"https://old.reddit.com/r/SanFranciscoWeddings/comments/1abcde/some_title/?share=1", title:"ISO City Hall photographer",
+	posted:"2026-12-20", location:"San Francisco City Hall", kind:"wedding", status:"open", budget:"Up to $900 total", shoot_date:"2027-02-01",
+	summary:"Couple needs one hour of photos. Contact u/someone or me@example.test" };
+
+test("a Reddit result is reduced to a checked link and short facts", () => {
+	const item = redditCandidate(thread, now);
+	assert.equal(item.url, "https://www.reddit.com/r/SanFranciscoWeddings/comments/1abcde/");
+	assert.equal(item.budget, "$900");
+	assert.equal(item.end, "2027-02-01");
+	assert.doesNotMatch(JSON.stringify(item), /someone|example\.test/);
+	for (const change of [
+		{ status:"filled" }, { posted:"" }, { posted:"2026-10-01" }, { posted:"2027-03-01" }, { shoot_date:"2026-12-01" },
+		{ location:"Oakland" }, { summary:"Unpaid, for exposure" }, { title:"" }, { url:"https://www.reddit.com/r/AskSF/" },
+		{ url:"https://www.reddit.com.example.test/r/AskSF/comments/1abcde/" }, { url:"javascript:alert(1)" },
+		{ url:"https://www.reddit.com/r/bayarea/comments/1abcde/x/", location:"", title:"ISO photographer", summary:"" },
+	]) assert.equal(redditCandidate({ ...thread, ...change }, now), null, JSON.stringify(change));
+	const vague = redditCandidate({ ...thread, location:"", title:"ISO wedding photographer", summary:"" }, now);
+	assert.match(vague.notes, /Confirm location/);
+	assert.equal(redditCandidate(null, now), null);
+});
+
+test("Reddit is searched once a day and its outage never blocks the other sources", async () => {
+	let calls = 0;
+	const search = async () => (calls++, { posts:[thread, { ...thread, status:"filled" }] });
+	const first = await searchReddit({ now, search });
+	assert.equal(first.items.length, 1);
+	assert.equal(first.found, 2);
+	const later = await searchReddit({ state:first.state, now:now + 10 * 3600000, search });
+	assert.equal(calls, 1);
+	assert.equal(later.available, true);
+	const down = async () => { throw Error("quota used up"); };
+	assert.equal((await searchReddit({ state:first.state, now:now + 24 * 3600000, search:down })).available, true);
+	const outage = await searchReddit({ state:first.state, now:now + 48 * 3600000, search:down });
+	assert.equal(outage.available, false);
+	assert.deepEqual(outage.state, first.state);
+	assert.equal((await searchReddit({ now, search:async () => ({}) })).available, false);
+	const { batch } = prepare({ listings:3, failed:[], outcomes:[{ status:"no valid score", lead }] }, now, outage);
+	assert.equal(batch.items.length, 1);
+	assert.deepEqual(batch.failed, ["reddit"]);
+});
+
+const noReddit = { items:[], found:0, available:true };
 test("a partial scan retries unread detail pages and does not count rejected posts as matches", async () => {
 	const results = { listings:4, failed:["linkedin", "post cl:3"], outcomes:
 		["no valid score", "drop: unpaid", "post not read", "not fetched (cap)"].map((status, i) =>
 			({ status, lead:{ ...lead, key:"cl:"+(i+1) } })) };
-	const { batch, done } = prepare(results, now);
+	const { batch, done } = prepare(results, now, noReddit);
 	assert.deepEqual(done, ["cl:1","cl:2"]);
 	assert.deepEqual(batch.failed, ["linkedin"]);
 	assert.equal(batch.items.length, 1);
@@ -108,21 +202,22 @@ test("a partial scan retries unread detail pages and does not count rejected pos
 test("import is write-only, authenticated, idempotent and leaves existing statuses alone", async t => {
 	const env = { ...storage(t), POSTINGS_IMPORT_TOKEN:"test" };
 	const send = (url, init) => worker.fetch(new Request(url, init), env);
-	const batch = { scanned:10, failed:["linkedin"], items:[candidate(lead, now)] };
+	const batch = { scanned:10, failed:["linkedin", "reddit"], items:[candidate(lead, now), redditCandidate(thread, now)] };
 	await assert.rejects(publish(batch,"wrong",send), /401/);
 	assert.equal((await request("/api/postings/import", { headers:{ Authorization:"Bearer test" } }, env)).status, 405);
 	assert.equal((await request(api, { headers:{ Authorization:"Bearer test" } }, env)).status, 401);
 	await assert.rejects(publish({ ...batch, items:[{...batch.items[0], url:"https://example.test"}] },"test",send), /400/);
-	assert.equal(await publish(batch,"test",send), 1);
+	assert.equal(await publish(batch,"test",send), 2);
 	const res = await request(api, { headers, method:"POST", body:JSON.stringify({ id:1, version:1, status:"Archived" }) }, env);
 	assert.equal(res.status, 200);
 	assert.equal(await publish(batch,"test",send), 0);
 	const { rows, scan } = await (await request(api,{ headers },env)).json();
-	assert.equal(rows.length, 1);
-	assert.equal(rows[0].status,"Archived");
+	assert.equal(rows.length, 2);
+	assert.equal(rows[0].label,"Reddit");
+	assert.equal(rows[1].status,"Archived");
 	assert.equal(scan.scanned,10);
 	assert.equal(scan.added,0);
-	assert.deepEqual(scan.failed,["linkedin"]);
+	assert.deepEqual(scan.failed,["linkedin", "reddit"]);
 });
 
 test("SF booking summaries contain no contact details and a retried delivery stays unique", async t => {
@@ -130,9 +225,25 @@ test("SF booking summaries contain no contact details and a retried delivery sta
 	const details = { location:"Mission District", projectType:"Corporate", date:"2099-01-02", contact:"private@example.test", message:"Private" };
 	for (const id of ["one","one"]) await recordInquiry(env, details, { id });
 	await recordInquiry(env,{ ...details, location:"Oakland" },{ id:"two" });
-	await recordInquiry(env,{ ...details, date:"2020-01-02" },{ id:"three" });
+	await recordInquiry(env,{ ...details, location:"South San Francisco" },{ id:"two-b" });
 	const { rows } = await (await request(api, { headers }, env)).json();
 	assert.equal(rows.length,1);
 	assert.equal(rows[0].end,"2099-01-02");
+	assert.doesNotMatch(rows[0].notes,/Confirm/);
 	assert.doesNotMatch(JSON.stringify(rows),/private|Mission District/i);
+});
+
+// Regression: 2f8e47b
+test("a booking inquiry is saved unless its location is clearly outside SF", async t => {
+	for (const place of ["SoMa", "Presidio", "City Hall", "94110", "Marina District", "San Francisco, CA"]) assert.equal(shootPlace(place), "sf", place);
+	const env = storage(t);
+	const locations = ["", undefined, "TBD", "Oakland or SF", "private address 12"];
+	for (const [i, location] of locations.entries()) await recordInquiry(env, { location, projectType:"Wedding or elopement", date:"" }, { id:"q" + i });
+	await recordInquiry(env, { location:"SF", projectType:"", date:"2020-01-02" }, { id:"past" });
+	const { rows } = await (await request(api, { headers }, env)).json();
+	assert.equal(rows.length, 6);
+	assert.equal(rows[0].end, "");
+	assert.match(rows[0].notes, /Confirm date/);
+	for (const row of rows.slice(1)) assert.match(row.notes, /Confirm location/);
+	assert.doesNotMatch(JSON.stringify(rows), /private address/);
 });
