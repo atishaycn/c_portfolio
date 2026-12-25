@@ -202,7 +202,9 @@ test("a Reddit result is reduced to a checked link and short facts", () => {
 	assert.equal(redditCandidate(null, now), null);
 	const undated = redditCandidate({ ...thread, posted:"", url:"https://www.reddit.com/r/AskSF/comments/1yfd8v8/" }, now);
 	assert.match(undated.age, /^Posted ~2026-12-0[678]$/);
-	assert.ok(redditCandidate({ ...thread, posted:"", url:"https://www.reddit.com/r/AskSF/comments/1zzzzzz/" }, now), "a newer id is dated today");
+	const byId = id => redditCandidate({ ...thread, posted:"", url:"https://www.reddit.com/r/AskSF/comments/" + id + "/" }, now);
+	assert.equal(byId("1yzzzzz").age, "Posted ~2026-12-23");
+	assert.equal(byId("zzzzzzzzzz"), null);
 });
 
 test("Reddit is searched once a day and its outage never blocks the other sources", async () => {
@@ -244,7 +246,7 @@ test("a Codex search names why it failed, keeps found text out of the error and 
 
 test("the answers of several Reddit searches are joined by thread", async () => {
 	const answers = [
-		{ posts:[{ ...thread, budget:"", posted:"" }] },
+		{ posts:[{ ...thread, url:"/comments/1abcde/" }, { ...thread, budget:"", posted:"Dec 20" }] },
 		{ posts:[{ ...thread, url:"https://www.reddit.com/r/SanFranciscoWeddings/comments/1ABCDE/other-slug/" }, { url:"" }, null,
 			{ ...thread, url:"https://www.reddit.com/r/AskSF/comments/1abcdf/" }] },
 		{ posts:[{ ...thread, url:"https://www.reddit.com/r/AskSF/comments/1abcdf/", status:"filled" }] },
@@ -255,7 +257,10 @@ test("the answers of several Reddit searches are joined by thread", async () => 
 	const flaky = async () => { if (calls++ < 2) throw Error("quota used up"); return { posts:[thread] }; };
 	const result = await searchReddit({ now, search:flaky });
 	assert.equal(result.available, true);
-	assert.match(result.note, /1 Reddit threads, 1 usable, 2 of 3 searches failed/);
+	assert.match(result.note, /1 Reddit threads, 1 usable, 2 of 3 searches failed \(quota used up\)/);
+	assert.deepEqual(result.state, {}, "a round that mostly failed is tried again");
+	calls = 1;
+	assert.deepEqual((await searchReddit({ now, search:flaky })).state, { okAt:now });
 });
 
 const noReddit = { items:[], found:0, available:true };

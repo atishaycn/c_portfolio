@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { redditCandidate } from "../worker/sourcing.mjs";
+import { redditCandidate, redditLink } from "../worker/sourcing.mjs";
 
 const HOUR = 3600000;
 const MAX_ITEMS = 20;
@@ -56,9 +56,12 @@ export async function searchThreads(search = codexSearch) {
 	const done = runs.filter(run => run.status === "fulfilled");
 	if (!done.length) throw runs[0].reason;
 	const threads = new Map();
+	const isDate = value => /^\d{4}-\d\d-\d\d$/.test(value);
 	for (const post of done.flatMap(run => run.value)) {
-		const id = String(post?.url).match(/\/comments\/(\w+)/)?.[1].toLowerCase();
+		const id = redditLink(post?.url)?.id;
 		if (!id) continue;
+		// A date the board cannot read must not hide a good one from another answer.
+		if (!isDate(post.posted)) post.posted = "";
 		const known = threads.get(id);
 		if (!known) threads.set(id, { ...post });
 		else {
@@ -66,20 +69,20 @@ export async function searchThreads(search = codexSearch) {
 			if (post.status === "filled") known.status = "filled";
 		}
 	}
-	return { posts:[...threads.values()], failed:runs.length - done.length };
+	return { posts:[...threads.values()], failed:runs.length - done.length, cause:runs.find(run => run.reason)?.reason.message };
 }
 
 /**
- * At most one successful round of searches a day; a failed one is tried again on the next scheduled run.
+ * At most one successful round of searches a day; the next scheduled run tries again when two or more of its searches failed.
  * `state` is what the last run saved. A failed search reports Reddit as unavailable at once.
  */
 export async function searchReddit({ state = {}, now = Date.now(), search = codexSearch }) {
 	if (now - (state.okAt || 0) < 20 * HOUR) return { items:[], found:0, available:true, state };
 	try {
-		const { posts, failed } = await searchThreads(search);
+		const { posts, failed, cause } = await searchThreads(search);
 		const items = posts.map(post => redditCandidate(post, now)).filter(Boolean).slice(0, MAX_ITEMS);
-		return { items, found:posts.length, available:true, state:{ okAt:now }, note:posts.length + " Reddit threads, " + items.length + " usable" +
-			(failed ? ", " + failed + " of " + SEARCHES + " searches failed" : "") };
+		return { items, found:posts.length, available:true, state:failed > 1 ? state : { okAt:now }, note:posts.length + " Reddit threads, " + items.length + " usable" +
+			(failed ? ", " + failed + " of " + SEARCHES + " searches failed (" + cause + ")" : "") };
 	} catch (error) {
 		return { items:[], found:0, available:false, state, note:"Reddit " + error.message };
 	}
