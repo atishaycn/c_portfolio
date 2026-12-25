@@ -146,10 +146,15 @@ export function candidate(lead, now = Date.now()) {
 
 // One thread reported by the web search. Its text is untrusted, so every field is checked, cut and redacted.
 const wantsPhotos = /\b(?:photo\w*|pictures|pics|portraits?|headshots?|shooters?)\b/i;
+// Reddit numbers its threads in order, so the id dates a thread when the search shows no date. Measured on 7 threads
+// from 2026-10-30 to 2026-12-22: right to within a day. Measure again if the dates drift.
+const ID_MARK = { id:parseInt("1yr3adz", 36), at:Date.parse("2026-12-22T12:00:00Z"), perDay:1395094 };
+const datedById = (id, now) => Math.min(now, ID_MARK.at + (parseInt(id, 36) - ID_MARK.id) / ID_MARK.perDay * DAY);
 const sfSubreddits = /^(?:sanfrancisco|asksf|sanfranciscoweddings)$/i;
 export function redditCandidate(post, now = Date.now()) {
 	const link = String(post?.url || "").match(/^https:\/\/(?:www\.|old\.)?reddit\.com\/r\/(\w{2,30})\/comments\/([a-z0-9]{5,10})(?:[/?#]|$)/i);
-	const posted = Date.parse(/^\d{4}-\d\d-\d\d$/.test(post?.posted) ? post.posted + "T12:00:00Z" : "");
+	const shown = Date.parse(/^\d{4}-\d\d-\d\d$/.test(post?.posted) ? post.posted + "T12:00:00Z" : "");
+	const posted = link && !Number.isFinite(shown) ? datedById(link[2], now) : shown;
 	if (!link || !["open", "unclear"].includes(post.status) || !Number.isFinite(posted) ||
 		posted > now + DAY || now - posted > REDDIT_MAX_AGE) return null;
 	const title = redact(clean(post.title)).slice(0, 100);
@@ -162,7 +167,7 @@ export function redditCandidate(post, now = Date.now()) {
 	const end = /^\d{4}-\d\d-\d\d$/.test(post.shoot_date) ? shootDate(post.shoot_date) : "";
 	if (end && end < pacific.format(now)) return null;
 	return { sf: true, source: "reddit", title, url: "https://www.reddit.com/r/" + link[1] + "/comments/" + link[2].toLowerCase() + "/",
-		budget: budgetIn(post.budget).slice(0, 45), end, age: "Posted " + post.posted,
+		budget: budgetIn(post.budget).slice(0, 45), end, age: "Posted " + (Number.isFinite(shown) ? post.posted : "~" + pacific.format(posted)),
 		notes: [details, place === "unclear" && "Confirm location.",
 			"Found by web search. Check the thread is still open before replying."].filter(Boolean).join(" ") };
 }

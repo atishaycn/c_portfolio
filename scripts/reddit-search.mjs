@@ -7,6 +7,7 @@ import { redditCandidate } from "../worker/sourcing.mjs";
 
 const HOUR = 3600000;
 const MAX_ITEMS = 20;
+const SEARCHES = 3;
 const text = { type:"string" };
 const fields = { url:text, title:text, posted:text, location:text, kind:text,
 	status:{ type:"string", enum:["open", "filled", "unclear"] }, budget:text, shoot_date:text, summary:text };
@@ -25,9 +26,10 @@ export async function codexSearch(run = execFile) {
 	try {
 		writeFileSync(schemaPath, JSON.stringify(schema));
 		await new Promise((done, failed) => {
-			const child = run("codex", ["exec", "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral",
+			const child = run("codex", ["exec", "--model", "gpt-6-luna", "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral",
 				"--disable", "shell_tool", "--disable", "hooks", "--disable", "plugins", "--disable", "apps", "--no-subagents",
-				"--web-search", "live", "--effort", "medium", "--output-schema", schemaPath, "-o", answer, prompt],
+				"--web-search", "live", "--effort", "medium", "--output-schema", schemaPath, "-o", answer,
+				prompt + "\nToday is " + new Date().toISOString().slice(0, 10) + "."],
 			{ cwd:dir, timeout:8 * 60000, maxBuffer:1 << 24, env:{ HOME:process.env.HOME, PATH:process.env.PATH } },
 			(error, stdout, stderr) => {
 				if (!error) return done();
@@ -44,17 +46,40 @@ export async function codexSearch(run = execFile) {
 	}
 }
 
+/** Each search finds a different part of the threads, so several run at once and their answers are joined. Rejects only when all fail. */
+export async function searchThreads(search = codexSearch) {
+	const runs = await Promise.allSettled(Array.from({ length:SEARCHES }, async () => {
+		const { posts } = await search();
+		if (!Array.isArray(posts)) throw Error("invalid answer");
+		return posts;
+	}));
+	const done = runs.filter(run => run.status === "fulfilled");
+	if (!done.length) throw runs[0].reason;
+	const threads = new Map();
+	for (const post of done.flatMap(run => run.value)) {
+		const id = String(post?.url).match(/\/comments\/(\w+)/)?.[1].toLowerCase();
+		if (!id) continue;
+		const known = threads.get(id);
+		if (!known) threads.set(id, { ...post });
+		else {
+			for (const name of Object.keys(fields)) known[name] ||= post[name];
+			if (post.status === "filled") known.status = "filled";
+		}
+	}
+	return { posts:[...threads.values()], failed:runs.length - done.length };
+}
+
 /**
- * At most one successful search a day; a failed one is tried again on the next scheduled run.
+ * At most one successful round of searches a day; a failed one is tried again on the next scheduled run.
  * `state` is what the last run saved. A failed search reports Reddit as unavailable at once.
  */
 export async function searchReddit({ state = {}, now = Date.now(), search = codexSearch }) {
 	if (now - (state.okAt || 0) < 20 * HOUR) return { items:[], found:0, available:true, state };
 	try {
-		const { posts } = await search();
-		if (!Array.isArray(posts)) throw Error("invalid answer");
+		const { posts, failed } = await searchThreads(search);
 		const items = posts.map(post => redditCandidate(post, now)).filter(Boolean).slice(0, MAX_ITEMS);
-		return { items, found:posts.length, available:true, state:{ okAt:now }, note:posts.length + " Reddit threads, " + items.length + " usable" };
+		return { items, found:posts.length, available:true, state:{ okAt:now }, note:posts.length + " Reddit threads, " + items.length + " usable" +
+			(failed ? ", " + failed + " of " + SEARCHES + " searches failed" : "") };
 	} catch (error) {
 		return { items:[], found:0, available:false, state, note:"Reddit " + error.message };
 	}

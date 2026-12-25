@@ -3,7 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { candidate, recordInquiry, redditCandidate, shootPlace } from "../worker/sourcing.mjs";
-import { codexSearch, searchReddit } from "./reddit-search.mjs";
+import { codexSearch, searchReddit, searchThreads } from "./reddit-search.mjs";
 import { prepare, publish } from "./source-postings.mjs";
 import auth from "../api/_lib/auth.js";
 import worker, { PostingBoard } from "../worker/index.mjs";
@@ -189,7 +189,7 @@ test("a Reddit result is reduced to a checked link and short facts", () => {
 	assert.equal(item.end, "2027-02-01");
 	assert.doesNotMatch(JSON.stringify(item), /someone|example\.test/);
 	for (const change of [
-		{ status:"filled" }, { posted:"" }, { posted:"2026-10-01" }, { posted:"2027-03-01" }, { shoot_date:"2026-12-01" },
+		{ status:"filled" }, { posted:"", url:"https://www.reddit.com/r/AskSF/comments/1xj2hx4/" }, { posted:"2026-10-01" }, { posted:"2027-03-01" }, { shoot_date:"2026-12-01" },
 		{ location:"Oakland" }, { summary:"Unpaid, for exposure" }, { title:"" }, { url:"https://www.reddit.com/r/AskSF/" },
 		{ title:"[FOUND] ISO photographer" }, { status:"unclear", summary:"Couple has hired a photographer already" },
 		{ title:"ISO florist for City Hall wedding", summary:"Couple needs flowers" }, { title:"Best restaurant near City Hall?", summary:"" },
@@ -200,16 +200,19 @@ test("a Reddit result is reduced to a checked link and short facts", () => {
 	const vague = redditCandidate({ ...thread, location:"", title:"ISO wedding photographer", summary:"" }, now);
 	assert.match(vague.notes, /Confirm location/);
 	assert.equal(redditCandidate(null, now), null);
+	const undated = redditCandidate({ ...thread, posted:"", url:"https://www.reddit.com/r/AskSF/comments/1yfd8v8/" }, now);
+	assert.match(undated.age, /^Posted ~2026-12-0[678]$/);
+	assert.ok(redditCandidate({ ...thread, posted:"", url:"https://www.reddit.com/r/AskSF/comments/1zzzzzz/" }, now), "a newer id is dated today");
 });
 
 test("Reddit is searched once a day and its outage never blocks the other sources", async () => {
 	let calls = 0;
-	const search = async () => (calls++, { posts:[thread, { ...thread, status:"filled" }] });
+	const search = async () => (calls++, { posts:[thread, { ...thread, url:"https://www.reddit.com/r/AskSF/comments/1abcdf/", status:"filled" }] });
 	const first = await searchReddit({ now, search });
 	assert.equal(first.items.length, 1);
 	assert.equal(first.found, 2);
 	const later = await searchReddit({ state:first.state, now:now + 10 * 3600000, search });
-	assert.equal(calls, 1);
+	assert.equal(calls, 3);
 	assert.equal(later.available, true);
 	const down = async () => { throw Error("quota used up"); };
 	assert.equal((await searchReddit({ state:first.state, now:now + 24 * 3600000, search:down })).available, false);
@@ -237,6 +240,22 @@ test("a Codex search names why it failed, keeps found text out of the error and 
 	await assert.rejects(codexSearch(fake(null, "", "Jane Doe wrote")), /^Error: invalid answer$/);
 	assert.deepEqual(await codexSearch(fake(null, "", '{"posts":[]}')), { posts:[] });
 	assert.equal(existsSync(dir), false);
+});
+
+test("the answers of several Reddit searches are joined by thread", async () => {
+	const answers = [
+		{ posts:[{ ...thread, budget:"", posted:"" }] },
+		{ posts:[{ ...thread, url:"https://www.reddit.com/r/SanFranciscoWeddings/comments/1ABCDE/other-slug/" }, { url:"" }, null,
+			{ ...thread, url:"https://www.reddit.com/r/AskSF/comments/1abcdf/" }] },
+		{ posts:[{ ...thread, url:"https://www.reddit.com/r/AskSF/comments/1abcdf/", status:"filled" }] },
+	];
+	const joined = await searchThreads(async () => answers.shift());
+	assert.deepEqual(joined.posts.map(p => [p.budget, p.posted, p.status]), [["Up to $900 total", "2026-12-20", "open"], ["Up to $900 total", "2026-12-20", "filled"]]);
+	let calls = 0;
+	const flaky = async () => { if (calls++ < 2) throw Error("quota used up"); return { posts:[thread] }; };
+	const result = await searchReddit({ now, search:flaky });
+	assert.equal(result.available, true);
+	assert.match(result.note, /1 Reddit threads, 1 usable, 2 of 3 searches failed/);
 });
 
 const noReddit = { items:[], found:0, available:true };
