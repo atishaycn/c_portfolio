@@ -877,8 +877,7 @@ const renderTestimonial = (item) => {
 };
 
 // Testimonials are Content (Claire edits them in admin); the section is hidden until there is at least one.
-const renderTestimonials = () => {
-	const testimonials = portfolioContent?.testimonials ?? [];
+const renderTestimonials = (testimonials = portfolioContent?.testimonials ?? []) => {
 	if (!testimonials.length) return "";
 	return `
 	<section class="testimonials" aria-labelledby="testimonials-heading">
@@ -890,7 +889,7 @@ const renderTestimonials = () => {
 `;
 };
 
-const bookingProjectTypes = ["Corporate", "Personal", "Graduation", "Special occasion", "Other"];
+const bookingProjectTypes = ["Corporate", "Personal", "Graduation", "Wedding or elopement", "Proposal or engagement", "Special occasion", "Other"];
 const bookingReferralSources = ["Google", "Instagram", "Referral", "Other"];
 
 const renderSelectOptions = (options, placeholder) =>
@@ -957,9 +956,88 @@ const renderBooking = () => {
 				<h1>Booking</h1>
 				<p class="page-lead">Comprehensive, documentary-style coverage of key interactions and candid moments</p>
 				<p class="page-intro">Whether it’s a company event, graduation, birthday party, holiday party, reunion, personal event, or something else, I am passionate about capturing the authentic energy and highlights of your event.</p>
+				<p class="page-intro">Planning a City Hall wedding, elopement or proposal? <a href="./city-hall-weddings.html">See photos and request a quote</a>.</p>
 			</header>
 			${showPackages ? renderPrices() : ""}
 			${showTestimonials ? renderTestimonials() : ""}
+			${renderBookingForm()}
+		</section>
+	`;
+};
+
+// City Hall page photos: Content photo ids from the special-occasion album, in page order. Focus is the horizontal crop, 0 (left) to 100 (right).
+const cityHallGroups = [
+	{
+		id: "city-hall-heading",
+		heading: "City Hall weddings",
+		sizes: "(max-width: 1000px) 50vw, 33vw",
+		gridClass: "photo-group-grid",
+		photos: [
+			{ id: "special-occasion-bc5a0f09-b47b-4663-8c70-b5d5b518c796", alt: "Groom dipping the bride for a kiss outside San Francisco City Hall", focus: 50 },
+			{ id: "special-occasion-4ef65e3e-b68b-4b8e-a1eb-58546cf58d6f", alt: "Newlyweds celebrating by a City Hall window", focus: 50 },
+			{ id: "special-occasion-5e458d6d-ed3f-4105-a3c0-f16c8fb29813", alt: "Bride and groom laughing together on marble steps", focus: 55 },
+			{ id: "special-occasion-4626305c-1059-445d-9231-e41c48e5f57f", alt: "Bride and groom holding hands by a City Hall window", focus: 50 },
+			{ id: "special-occasion-2d8e8dbe-f8be-4e6d-a509-45cb6cbe3b95", alt: "Newlyweds walking down a marble corridor", focus: 50 },
+			{ id: "special-occasion-0bbb8348-f242-44ae-ae25-57130b3256a0", alt: "Newlyweds at the City Hall doors", focus: 50 },
+		],
+	},
+	{
+		id: "proposals-heading",
+		heading: "Proposals",
+		sizes: "(max-width: 1000px) 50vw, 25vw",
+		gridClass: "photo-group-grid is-four",
+		photos: [
+			{ id: "special-occasion-2ce353d3-d7d0-4ffe-b4f6-0651ff1a0d6f", alt: "Couple looking out at the ocean after a proposal", focus: 70 },
+			{ id: "special-occasion-e78b67c4-1e53-42d2-9238-4a4515e976f1", alt: "Close-up of an engagement ring", focus: 50 },
+			{ id: "special-occasion-63274921-4cea-46ce-9081-7b2722e3bc55", alt: "Couple kissing with champagne by the ocean", focus: 50 },
+			{ id: "special-occasion-ba1d76b3-548f-4b6f-a9f5-5c9060f61fb9", alt: "Couple laughing after a proposal", focus: 20 },
+		],
+	},
+];
+
+// The two testimonials shown on the City Hall page, in this order.
+const cityHallTestimonialIds = ["testimonial-special-occasion", "testimonial-san-francisco"];
+
+// `state.firstRendered` marks the first photo on the page, which loads eagerly.
+const renderCityHallGroup = (group, state) => {
+	const figures = group.photos.flatMap((entry) => {
+		const photo = testimonialPhoto(entry.id);
+		return photo ? [{ photo, entry }] : [];
+	});
+	if (!figures.length) return "";
+	return `
+		<section class="photo-group" aria-labelledby="${group.id}">
+			<h2 id="${group.id}" class="section-eyebrow">${escapeHtml(group.heading)}</h2>
+			<div class="${group.gridClass}">
+				${figures
+					.map(({ photo, entry }) => {
+						const eager = !state.firstRendered;
+						state.firstRendered = true;
+						return `<figure>
+					<img src="${resolveImageUrl(photo, { width: 900 })}" srcset="${imageSrcSet(photo, [400, 800, 1200])}" sizes="${group.sizes}" data-local-src="${localImageUrl(photo)}" data-focus-x="${entry.focus}" alt="${escapeHtml(entry.alt)}" width="${photo.width}" height="${photo.height}" loading="${eager ? "eager" : "lazy"}"${eager ? ' fetchpriority="high"' : ""} decoding="async" />
+				</figure>`;
+					})
+					.join("")}
+			</div>
+		</section>
+	`;
+};
+
+const renderCityHall = () => {
+	const { showTestimonials } = bookingConfig;
+	const state = { firstRendered: false };
+	const allTestimonials = portfolioContent?.testimonials ?? [];
+	const testimonials = cityHallTestimonialIds.map((id) => allTestimonials.find((item) => item.id === id)).filter(Boolean);
+	return `
+		<section class="detail-page booking-page city-hall-page">
+			<header class="page-title">
+				<h1>City Hall Weddings &amp; Proposals</h1>
+				<p class="page-lead">Candid, documentary-style photos of City Hall weddings, elopements and proposals in San Francisco</p>
+				<p class="page-intro">Whether it’s a ceremony at City Hall, a small elopement or a surprise proposal, I’ll capture the moments as they happen. Tell me your date, location and plans, and I’ll send you a quote.</p>
+				<p class="page-action"><a class="brand-button" href="#booking-form">Request a quote</a></p>
+			</header>
+			${cityHallGroups.map((group) => renderCityHallGroup(group, state)).join("")}
+			${showTestimonials ? renderTestimonials(testimonials) : ""}
 			${renderBookingForm()}
 		</section>
 	`;
@@ -1007,6 +1085,7 @@ const renderMain = () => {
 	if (currentPageKey === "prints") return renderPrints();
 	if (currentPageKey === "about-contact") return renderAbout();
 	if (currentPageKey === "booking") return renderBooking();
+	if (currentPageKey === "city-hall-weddings") return renderCityHall();
 	if (currentPageKey === "bts") return renderBts();
 	return renderGallery(galleryPages[0]);
 };
@@ -1674,6 +1753,9 @@ const setupSectionReveal = () => {
 setupHomeDropdown();
 app.querySelectorAll(".testimonial-photo img[data-focus]").forEach((image) => {
 	image.style.objectPosition = `50% ${image.dataset.focus}%`;
+});
+app.querySelectorAll("img[data-focus-x]").forEach((image) => {
+	image.style.objectPosition = `${image.dataset.focusX}% 50%`;
 });
 setupPriceSwitch();
 setupBookingForm();
