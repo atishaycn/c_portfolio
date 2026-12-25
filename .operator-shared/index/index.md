@@ -33,6 +33,7 @@ read_if: Any code work on the portfolio site; start here before searching.
 - `events.html`, `nature.html`, `street.html` — Portfolio sections (`protests`, `the-natural-world`, `shapes-and-shadows`)
 - `gallery.html` — Generic album page for nested albums
 - `booking.html`, `about-contact.html`, `prints.html` — Booking + inquiry form, About, prints landing
+- `city-hall-weddings.html` — City Hall weddings and proposals page; its photos are Content photos from `special-occasion` by id
 - `california.html`, `san-francisco.html`, `india.html`, `commissioned-work.html`, `street-abstractions.html`, `multiple-exposures.html`, `music.html`, `nyc.html`, `out-of-town.html`, `bts.html`, `self-reflections.html`, `workshops.html` — Legacy album pages; most albums no longer exist
 - `about-contact-photo.JPG`, `assets/claire-thomas-logo.png` — About portrait fallback, logo
 - `content/portfolio.json` — Bundled fallback content (older snapshot; not the live albums)

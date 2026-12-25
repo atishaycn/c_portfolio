@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import inquiryLib from "../api/_lib/inquiry.js";
 
 const source = readFileSync(new URL("../site.js", import.meta.url), "utf8");
 const sliceFrom = (startMarker, endMarker) => {
@@ -228,4 +229,9 @@ test("the Kind words photo crop is applied after render, not as an inline style 
 	assert.match(source, /data-focus/);
 	const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\s+/g, " ");
 	assert.match(css, /\.testimonial-photo\.is-wide img \{ aspect-ratio: 5 \/ 4;/);
+});
+
+test("the Booking project type list matches the server's PROJECT_TYPES", () => {
+	const siteProjectTypes = vm.runInNewContext(`${sliceFrom("const bookingProjectTypes =", "const bookingReferralSources")}\nbookingProjectTypes`, {});
+	assert.deepEqual([...siteProjectTypes], inquiryLib.PROJECT_TYPES);
 });

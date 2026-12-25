@@ -1463,6 +1463,44 @@ body[data-page="protests"] .masonry-grid {
 	}
 }
 
+/* City Hall weddings and proposals page: photo groups under the page title. */
+.page-action {
+	margin: 28px 0 0;
+}
+
+.photo-group {
+	margin-top: 96px;
+}
+
+.photo-group-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+}
+
+.photo-group-grid.is-four {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.photo-group-grid figure {
+	margin: 0;
+}
+
+.photo-group-grid img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 5;
+	object-fit: cover;
+}
+
+@media (max-width: 1000px) {
+	.photo-group-grid,
+	.photo-group-grid.is-four {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 /* Contact form at the bottom of the booking page. */
 .booking-form-section {
 	display: grid;
