@@ -120,6 +120,19 @@ test("realistic SF requests pass the source rules", () => {
 		["Wedding photographer needed", "San Francisco City Hall, then dinner in Sausalito"],
 		["Wedding photographer needed", "San Francisco. We found a photographer but she cancelled"],
 		["Photographer needed for party", "San Francisco. We have not hired a photographer yet"],
+		["Photographer needed for team party", "At Levi's San Francisco office"],
+		["Photographer needed for party", "An hour or so. SF City Hall"],
+		["Photographer needed for party", "San Francisco. We booked a photographer who flaked"],
+		["Photographer needed for party", "San Francisco. We hired a photographer. She cancelled"],
+		["Photographer needed for party", "San Francisco. The hired photographer will deliver 50 edits"],
+		["Photographer needed for party", "San Francisco. We can't pay more than $500"],
+		["Photographer needed for party", "San Francisco. No budget set yet, please quote"],
+		["Photographer needed for party", "San Francisco. Must get good exposure in low light"],
+		["Photographer needed for party", "San Francisco. Tell me what your packages start at"],
+		["Photographer needed for brand shoot", "Our headquarters is in San Francisco"],
+		["Photographer needed for party", "On the west side of San Francisco"],
+		["Wedding photographer needed", "We are getting married at SF City Hall, then dinner in Sausalito"],
+		["Wedding photographer needed", "S.F. City Hall, then dinner in Sausalito"],
 	]) assert.ok(candidate({ ...lead, url:"https://www.craigslist.org/view/d/shoot/abc", title, text }, now), title + " | " + text);
 });
 
@@ -149,6 +162,10 @@ test("shoots elsewhere, unpaid work, staff jobs and photographer ads stay out", 
 		["Wedding photographer needed", "Barn 20 miles north of San Francisco"],
 		["Party photographer needed", "San Francisco. No budget but great exposure"],
 		["Party photographer needed", "San Francisco. Pro bono"],
+		["Party photographer needed", "San Francisco. Not a paid gig"],
+		["Party photographer needed", "San Francisco. No longer needed"],
+		["Party photographer needed", "San Francisco. EDIT: found one"],
+		["Wedding photographer needed", "Reception in Oakland. We got married at SF City Hall last month"],
 		["Affordable wedding photographer", "San Francisco. Packages start at $500, call me today"],
 	]) assert.equal(candidate({ ...lead, url:"https://www.craigslist.org/view/d/shoot/abc", title, text }, now), null, title + " | " + text);
 });
@@ -176,6 +193,7 @@ test("a Reddit result is reduced to a checked link and short facts", () => {
 		{ location:"Oakland" }, { summary:"Unpaid, for exposure" }, { title:"" }, { url:"https://www.reddit.com/r/AskSF/" },
 		{ title:"[FOUND] ISO photographer" }, { status:"unclear", summary:"Couple has hired a photographer already" },
 		{ title:"ISO florist for City Hall wedding", summary:"Couple needs flowers" }, { title:"Best restaurant near City Hall?", summary:"" },
+		{ title:"Best places to take pictures in SF?", summary:"" }, { title:"Passport photos", summary:"" },
 		{ url:"https://www.reddit.com.example.test/r/AskSF/comments/1abcde/" }, { url:"javascript:alert(1)" },
 		{ url:"https://www.reddit.com/r/bayarea/comments/1abcde/x/", location:"", title:"ISO photographer", summary:"" },
 	]) assert.equal(redditCandidate({ ...thread, ...change }, now), null, JSON.stringify(change));
@@ -271,13 +289,13 @@ test("SF booking summaries contain no contact details and a retried delivery sta
 test("a booking inquiry is saved unless its location is clearly outside SF", async t => {
 	for (const place of ["SoMa", "Presidio", "City Hall", "94110", "Marina District", "San Francisco, CA"]) assert.equal(shootPlace(place), "sf", place);
 	const env = storage(t);
-	const locations = ["", undefined, "TBD", "Oakland or SF", "private address 12", "2100 Vallejo Street", "1200 Sacramento St"];
+	const locations = ["", undefined, "TBD", "Oakland or SF", "private address 12", "2100 Vallejo Street", "1200 Sacramento St", "Scoma's San Francisco"];
 	for (const [i, location] of locations.entries()) await recordInquiry(env, { location, projectType:"Wedding or elopement", date:"" }, { id:"q" + i });
 	await recordInquiry(env, { location:"SF", projectType:"", date:"2020-01-02" }, { id:"past" });
 	const { rows } = await (await request(api, { headers }, env)).json();
-	assert.equal(rows.length, 8);
+	assert.equal(rows.length, 9);
 	assert.equal(rows[0].end, "");
 	assert.match(rows[0].notes, /Confirm date/);
-	for (const row of rows.slice(1)) assert.match(row.notes, /Confirm location/);
+	for (const row of rows.slice(2)) assert.match(row.notes, /Confirm location/);
 	assert.doesNotMatch(JSON.stringify(rows), /private address/);
 });

@@ -15,7 +15,7 @@ const any = (...parts) => new RegExp(parts.join("|"), "gi");
 
 // Places. An outside place is removed before looking for SF, so "South San Francisco" never counts as SF.
 const outsidePlaces = any(
-	String.raw`\b(?:(?:south|so\.|s\.?) ?san francisco|(?:south|so\.) ?s\.?f|ssf|muir woods|stinson beach|point reyes|oakland|emeryville|alameda|piedmont|berkeley|albany|el cerrito|richmond, ca|walnut creek|concord|pleasant hill|lafayette(?! park)|orinda|moraga|danville|san ramon|dublin, ca|pleasanton|livermore|hayward|castro valley|san leandro|fremont|newark, ca|union city|milpitas|san jose|santa clara|sunnyvale|cupertino|campbell, ca|los gatos|saratoga|mountain view|los altos|palo alto|menlo park|atherton|redwood city|san carlos|belmont|foster city|san mateo|burlingame|millbrae|san bruno|daly city|colma|brisbane, ca|pacifica|half moon bay|marin county|sausalito|tiburon|mill valley|corte madera|larkspur|san rafael|novato|petaluma|santa rosa|sonoma|napa|healdsburg|bodega bay|vallejo|benicia|fairfield|vacaville|sacramento|santa cruz|monterey(?! bl)|carmel|salinas|gilroy|morgan hill|lake tahoe|stockton|modesto|los angeles|san diego|las vegas|new york|seattle|portland)\b`,
+	String.raw`\b(?:(?:south|(?<!['’])s\.?|(?<=^|[\n,:(] ?|\b(?:in|at|near) )so\.) ?san francisco|(?:south|(?<=^|[\n,:(] ?|\b(?:in|at|near) )so\.) ?s\.?f|ssf|muir woods|stinson beach|point reyes|oakland|emeryville|alameda|piedmont|berkeley|albany|el cerrito|richmond, ca|walnut creek|concord|pleasant hill|lafayette(?! park)|orinda|moraga|danville|san ramon|dublin, ca|pleasanton|livermore|hayward|castro valley|san leandro|fremont|newark, ca|union city|milpitas|san jose|santa clara|sunnyvale|cupertino|campbell, ca|los gatos|saratoga|mountain view|los altos|palo alto|menlo park|atherton|redwood city|san carlos|belmont|foster city|san mateo|burlingame|millbrae|san bruno|daly city|colma|brisbane, ca|pacifica|half moon bay|marin county|sausalito|tiburon|mill valley|corte madera|larkspur|san rafael|novato|petaluma|santa rosa|sonoma|napa|healdsburg|bodega bay|vallejo|benicia|fairfield|vacaville|sacramento|santa cruz|monterey(?! bl)|carmel|salinas|gilroy|morgan hill|lake tahoe|stockton|modesto|los angeles|san diego|las vegas|new york|seattle|portland)\b`,
 	String.raw`\b(?:east bay|south bay|north bay|the peninsula)\b`,
 	String.raw`\b94[02-9]\d\d\b|\b95\d{3}\b`,
 );
@@ -25,15 +25,17 @@ const sfName = /\bsan francisco\b|\bs\.?f\b/i;
 const squareFeet = /(?<![\d,$])(?!20[23]\d\b|941\d\d\b)\d[\d,]{2,} ?s\.?f\b/gi;
 // "Fremont St" and "Sacramento Street" are San Francisco addresses, not cities.
 const streets = new RegExp("(?:" + outsidePlaces.source + String.raw`) (?:st|street|ave|avenue|blvd|boulevard|way)\b`, "gi");
-const sfNearby = new RegExp(String.raw`\b(?:north|south|east|west|outside|minutes?|mins?|miles?|hours?)(?: \w+){0,2}? (?:of|from) (?:${sfName.source})`, "gi");
-const sfCityHall = /\b(?:san francisco|sf)(?:['’]s)? city hall\b/i;
+const sfNearby = new RegExp(String.raw`\b(?:(?:north|south|east|west) of|outside(?: of)?|(?:minutes?|mins?|miles?|hours?)(?: \w+){0,2}? (?:of|from)) (?:${sfName.source})`, "gi");
+const pastWedding = /\b(?:got|were) married (?:at|in) [^.!?\n]*/gi;
+const sfCityHall = /\b(?:san francisco|s\.?f\.?)(?:['’]s)? city hall\b/i;
 const sfPlace = /\b(?:soma|mission district|noe valley|pacific heights|castro district|hayes valley|baker beach|golden gate park|crissy field|mission dolores|dolores park|mission bay|alamo square|palace of fine arts|fort mason|lands end|sutro baths|ocean beach|north beach|nob hill|russian hill|potrero hill|bernal heights|cole valley|haight|dogpatch|embarcadero|ferry building|union square|twin peaks|the presidio|presidio|marina district|cow hollow|japantown|moscone|treasure island|financial district|fidi)\b|\b941\d\d\b/i;
 const sfPlaceCased = /\b[Tt]he Mission\b(?! San\b)|\b(?:[Tt]he|SF) (?:Marina|Castro|Richmond|Sunset)\b/;
 const cityHall = /\bcity hall\b/i;
 // Where people come from is not where the shoot is.
-const origin = String.raw`\b(?:from|live in|lives in|living in|based (?:in|out of)|visiting from|residents? of|moved to|headquartered in|(?:main office|headquarters|hq) is in) (?:the )?`;
+const origin = String.raw`\b(?:from|live in|lives in|living in|based (?:in|out of)|visiting from|residents? of|moved to) (?:the )?`;
 const originOf = ({ source }) => new RegExp(origin + `(?:${source})(?:(?:,| and| or| &)+ (?:the )?(?:${source}))*`, "gi");
 const outsideOrigin = originOf(outsidePlaces);
+const outsideOffice = new RegExp(String.raw`\b(?:headquartered|(?:main office|headquarters|hq) is) in (?:${outsidePlaces.source})`, "gi");
 const sfOrigin = originOf(sfName);
 const outsideBased = new RegExp("(?:" + outsidePlaces.source + String.raw`)[- ]based\b`, "gi");
 const sfBased = /\b(?:san francisco|sf)[- ]based\b/gi;
@@ -50,8 +52,8 @@ const venue = /\b(?:in|at|near|around|location|venue|address|where)\b:?[^.!?\n]{
 
 /** Where the shoot is: "sf", "outside" or "unclear". When a text names both, the title decides, then "in" and "at" phrases. */
 export function shootPlace(title, body = "") {
-	const strip = text => String(text || "").replace(squareFeet, " ").replace(streets, " ").replace(sfNearby, " ").replace(region, " ").replace(outsideBased, " ").replace(sfBased, " ")
-		.replace(outsideOrigin, " ").replace(sfOrigin, " ");
+	const strip = text => String(text || "").replace(squareFeet, " ").replace(pastWedding, " ").replace(streets, " ").replace(sfNearby, " ").replace(region, " ").replace(outsideBased, " ").replace(sfBased, " ")
+		.replace(outsideOffice, " ").replace(outsideOrigin, " ").replace(sfOrigin, " ");
 	const all = strip(title + "\n" + body);
 	for (const text of [strip(title), all, (all.match(venue) || []).join("\n")]) {
 		const { sf, outside } = located(text);
@@ -75,12 +77,12 @@ const titleOut = [
 	[/\bphotographers? (?:for hire|available|here)\b|\bavailable for\b|\bbook (?:me|now)\b|\bhire me\b|\bbooking now\b|\bi(?:['’]m| am) (?:a|an)\b/i, "photographer advertising"],
 ];
 const textOut = [
-	[/\bunpaid\b|\bpro bono\b|\bno budget\b(?! limit)|\b(?:can(?:no|['’])t|unable to) pay\b|\b(?:great|good) exposure\b|\bno pay\b|\bnot paid\b|\bno compensation\b|\btfp\b|\btfcd\b|\btrade for\b|\bfor exposure\b|\bin exchange for (?:photos?|images?|credit|prints?)\b|\bvolunteer (?:photographers?|position|opportunity|basis|role|gig)\b|\b(?:seeking|looking for|need(?:ed)?|want(?:ed)?) (?:a |some )?volunteers?\b|\bvolunteers? (?:needed|wanted)\b|\bon a volunteer\b/i, "unpaid"],
+	[/\bunpaid\b|\bpro bono\b|\bno budget\b(?=\s*(?:but|for|so|sorry|[.!)]|$))|\b(?:can(?:no|['’])t|unable to) pay\b(?! (?:more|over|above|much|a lot|extra|\$|until))|\bgreat exposure\b(?! in)|\bnot a paid\b|\bno pay\b|\bnot paid\b|\bno compensation\b|\btfp\b|\btfcd\b|\btrade for\b|\bfor exposure\b|\bin exchange for (?:photos?|images?|credit|prints?)\b|\bvolunteer (?:photographers?|position|opportunity|basis|role|gig)\b|\b(?:seeking|looking for|need(?:ed)?|want(?:ed)?) (?:a |some )?volunteers?\b|\bvolunteers? (?:needed|wanted)\b|\bon a volunteer\b/i, "unpaid"],
 	[/\bfull[- ]time\b|\bsalaried\b|\bw-?2\b|\b401\(?k\)?/i, "staff role"],
-	[/\bphotographer for hire\b|\bheadshot services\b|\bbook me\b|\bhire me\b|\bbooking now\b|\b(?:my|our) (?:photography (?:services|business|packages)|rates start)\b|\bpackages (?:start|from|begin)\b|\bcall me today\b|\bi offer\b|\bi(?:['’]m| am) offering\b/i, "photographer advertising"],
+	[/\bphotographer for hire\b|\bheadshot services\b|\bbook me\b|\bhire me\b|\bbooking now\b|\b(?:my|our) (?:photography (?:services|business|packages)|rates start)\b|\bpackages (?:start|begin) (?:at|from) \$|\bi offer\b|\bi(?:['’]m| am) offering\b/i, "photographer advertising"],
 	[/\breal[- ]?estate photo\w*|\b(?:property|listing) photo\w*/i, "real estate"],
 	[/\b(?:models?|muses?) (?:wanted|needed)\b|\b(?:seeking|looking for|need) (?:\w+ ){0,3}models?\b|\bcasting call\b|\b(?:beginners?|amateurs?) (?:welcome|friendly)\b|\bno (?:modell?ing )?exp(?:erience)?\.? (?:is )?(?:needed|required|necessary)\b|\b(?:guys|girls|gals|women|men|males?|females?|faces|people|participants|subjects|couples) (?:wanted|needed)\b|\bnew faces\b/i, "model call"],
-	[/\balready hired\b|\bposition (?:is |has been )?filled\b|\[ ?(?:found|filled|hired|closed) ?\]|(?<!n['’]t |\bnot |\bnever |\byet )\b(?:found|hired|booked) (?:a |our |my |the )?(?:\w+ )?photographer\b(?![^.!?\n]{0,60}\b(?:but|cancel\w*|fell through|backed out)\b)|\bapplications closed\b/i, "filled"],
+	[/\balready hired\b|\bposition (?:is |has been )?filled\b|\[ ?(?:found|filled|hired|closed) ?\]|\bedit:? found\b|\bno longer (?:needed|looking)\b|(?<!n['’]t |\b(?:not|never|yet|who|who has|anyone|you|once|after|if we|if i) )\b(?:found (?:a |our |my )?|(?:hired|booked) (?:a |our |my ))photographer\b(?![^]{0,100}\b(?:but|need|cancel\w*|flak\w*|fell through|backed out|bailed|emergency|sick|no longer|unfortunately)\b)|\bapplications closed\b/i, "filled"],
 	[/\bremote only\b/i, "remote"],
 ];
 const selfAd = /\b(?:i(?:['’]m| am)|we(?:['’]re| are)) (?:(?!looking|seeking|searching|hiring|needing|wanting|trying|for|to|in need)[\w-]+,? ){0,6}photographers?\b/i;
@@ -154,7 +156,7 @@ export function redditCandidate(post, now = Date.now()) {
 	const details = redact(clean(post.summary)).slice(0, 220);
 	const text = [post.location, post.kind, details].map(clean).join("\n");
 	// Thread titles are loose ("City Hall wedding recs"), so the title or the summary must ask for photos.
-	if (!title || !wantsPhotos.test(title + " " + details) || screen({ title: title + " photographer needed", text, posted: now }, now)) return null;
+	if (!title || !wantsPhotos.test(title + " " + details) || /\bpassport\b|\b(?:places|spots) to\b/i.test(title) || screen({ title: title + " photographer needed", text, posted: now }, now)) return null;
 	const place = shootPlace(clean(post.location)) === "unclear" ? shootPlace(title, text) : shootPlace(clean(post.location));
 	if (place === "outside" || (place === "unclear" && !sfSubreddits.test(link[1]))) return null;
 	const end = /^\d{4}-\d\d-\d\d$/.test(post.shoot_date) ? shootDate(post.shoot_date) : "";
