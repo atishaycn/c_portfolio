@@ -73,6 +73,14 @@ test("save, deduplicate, edit and prevent stale status overwrites across restart
 	assert.equal(rows[0].status, "Saved");
 });
 
+// Regression: Reddit's search shows no results for several communities joined with "+".
+test("each Reddit link in Find postings searches one community", async () => {
+	const page = await (await request("/admin/postings", { headers })).text();
+	const links = page.match(/https:\/\/www\.reddit\.com\/[^"]+/g);
+	assert.equal(links.length, 3);
+	for (const link of links) assert.match(link, /\/r\/\w+\/search\/\?q=photographer&amp;sort=new&amp;t=month$/);
+});
+
 const now = Date.parse("2026-12-23T18:00:00Z");
 const lead = { source:"craigslist", key:"cl:1", url:"https://www.craigslist.org/view/d/san-francisco-shoot/abc",
 	title:"Event photographer needed", posted:now - 60000, text:"SF summit on January 15, 2027. 2 hours. person@example.test", pay:"$350" };

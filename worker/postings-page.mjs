@@ -21,7 +21,9 @@ export const page = `<!doctype html>
 <div class="row"><h2 id="sourceTitle">Find postings</h2><button type="button" data-close>Close</button></div>
 <p>Craigslist, LinkedIn and Upwork are checked three times a day, and a web search looks for Reddit threads once a day. The scan line on the board says when a source is unavailable. Booking inquiries appear here too. Facebook is manual.</p>
 <p>Look for someone hiring in San Francisco. Check the date and latest replies, then use Add posting to save the original link.</p>
-<a target="_blank" rel="noopener" href="https://www.reddit.com/r/AskSF+sanfrancisco+SanFranciscoWeddings/search/?q=photographer&amp;restrict_sr=1&amp;sort=new&amp;t=month">Reddit · SF communities</a>
+<a target="_blank" rel="noopener" href="https://www.reddit.com/r/SanFranciscoWeddings/search/?q=photographer&amp;sort=new&amp;t=month">Reddit · r/SanFranciscoWeddings</a>
+<a target="_blank" rel="noopener" href="https://www.reddit.com/r/AskSF/search/?q=photographer&amp;sort=new&amp;t=month">Reddit · r/AskSF</a>
+<a target="_blank" rel="noopener" href="https://www.reddit.com/r/sanfrancisco/search/?q=photographer&amp;sort=new&amp;t=month">Reddit · r/sanfrancisco</a>
 <a target="_blank" rel="noopener" href="https://www.craigslist.org/search/subarea/sfc?cat=ggg&amp;query=photographer">Craigslist · San Francisco gigs</a>
 <a target="_blank" rel="noopener" href="https://www.facebook.com/search/posts/?q=looking%20for%20a%20photographer%20san%20francisco">Facebook · Posts and groups</a>
 <a target="_blank" rel="noopener" href="https://www.facebook.com/marketplace/sanfrancisco/search/?query=photographer">Facebook Marketplace · San Francisco</a>
